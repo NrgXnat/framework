@@ -19,6 +19,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import javax.annotation.PostConstruct;
 import javax.xml.bind.JAXBContext;
 import javax.xml.bind.JAXBException;
 import javax.xml.bind.MarshalException;
@@ -62,9 +63,6 @@ import org.xml.sax.SAXException;
 
 @Service
 public final class JaxbBasedMarshallerCacheService implements MarshallerCacheService {
-    public JaxbBasedMarshallerCacheService() {
-        _docBuilderFactory.setExpandEntityReferences(false);
-    }
 
     /**
      * Gets the list of packages that can be searched for classes that support
@@ -174,15 +172,14 @@ public final class JaxbBasedMarshallerCacheService implements MarshallerCacheSer
         String xmlSource = null;
 
         try {
+            DocumentBuilder builder = _docBuilderFactory.newDocumentBuilder();
             if (source instanceof StreamSource) {
                 InputStream stream = ((StreamSource) source).getInputStream();
-                DocumentBuilder builder = DocumentBuilderFactory.newInstance().newDocumentBuilder();
                 Document document = builder.parse(stream);
                 xmlElementName = document.getDocumentElement().getNodeName();
                 xmlSource = getStringFromDocument(document);
             } else if (source instanceof DOMSource) {
                 Node node = ((DOMSource) source).getNode();
-                DocumentBuilder builder = DocumentBuilderFactory.newInstance().newDocumentBuilder();
                 Document document = builder.newDocument();
                 document.adoptNode(node);
                 document.appendChild(node);
@@ -191,7 +188,6 @@ public final class JaxbBasedMarshallerCacheService implements MarshallerCacheSer
             } else if (StaxUtils.isStaxSource(source)) {
                 XMLStreamReader streamReader = StaxUtils.getXMLStreamReader(source);
                 InputStream stream = new ByteArrayInputStream(streamReader.getText().getBytes());
-                DocumentBuilder builder = DocumentBuilderFactory.newInstance().newDocumentBuilder();
                 Document document = builder.parse(stream);
                 xmlElementName = document.getDocumentElement().getNodeName();
                 xmlSource = getStringFromDocument(document);
@@ -465,7 +461,9 @@ public final class JaxbBasedMarshallerCacheService implements MarshallerCacheSer
     private static final Logger _log = LoggerFactory.getLogger(JaxbBasedMarshallerCacheService.class);
     private static final Map<ContextDescriptor, JAXBContext> cache = new HashMap<>();
     private static final Map<String, ContextDescriptor> contextCache = new HashMap<>();
-    private final DocumentBuilderFactory _docBuilderFactory = DocumentBuilderFactory.newInstance();
+
+    @Autowired
+    private DocumentBuilderFactory _docBuilderFactory;
 
     @Autowired(required = false)
     @Qualifier("marshalablePackages")
