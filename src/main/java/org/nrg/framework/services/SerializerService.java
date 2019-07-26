@@ -1,108 +1,83 @@
-/*
- * framework: org.nrg.framework.services.SerializerService
- * XNAT http://www.xnat.org
- * Copyright (c) 2017, Washington University School of Medicine
- * All Rights Reserved
- *
- * Released under the Simplified BSD.
- */
-
 package org.nrg.framework.services;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JavaType;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.type.TypeFactory;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.converter.json.Jackson2ObjectMapperBuilder;
-import org.springframework.stereotype.Service;
+import com.google.common.collect.ImmutableMap;
+import org.apache.commons.collections.MapUtils;
+import org.springframework.core.io.Resource;
+import org.w3c.dom.Document;
+import org.xml.sax.SAXException;
 
+import javax.xml.parsers.DocumentBuilder;
+import javax.xml.parsers.ParserConfigurationException;
+import javax.xml.parsers.SAXParser;
+import javax.xml.transform.OutputKeys;
+import javax.xml.transform.TransformerException;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.Writer;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Properties;
 
-@SuppressWarnings("unused")
-@Service
-public class SerializerService {
-    public static final TypeReference<ArrayList<String>>                  TYPE_REF_LIST_STRING            = new TypeReference<ArrayList<String>>() {};
-    public static final TypeReference<HashMap<String, ArrayList<String>>> TYPE_REF_MAP_STRING_LIST_STRING = new TypeReference<HashMap<String, ArrayList<String>>>() {};
-    public static final TypeReference<HashMap<String, Double>>            TYPE_REF_MAP_STRING_DOUBLE      = new TypeReference<HashMap<String, Double>>() {};
-    public static final TypeReference<HashMap<String, String>>            TYPE_REF_MAP_STRING_STRING      = new TypeReference<HashMap<String, String>>() {};
+public interface SerializerService {
+    Properties DEFAULT_XML_TRANSFORM_PROPERTIES = MapUtils.toProperties(ImmutableMap.of(OutputKeys.INDENT, "yes", "{http://xml.apache.org/xslt}indent-amount", "4"));
 
-    @Autowired
-    public SerializerService(final Jackson2ObjectMapperBuilder builder) {
-        _builder = builder;
-    }
+    TypeReference<ArrayList<String>>                  TYPE_REF_LIST_STRING            = new TypeReference<ArrayList<String>>() {};
+    TypeReference<HashMap<String, ArrayList<String>>> TYPE_REF_MAP_STRING_LIST_STRING = new TypeReference<HashMap<String, ArrayList<String>>>() {};
+    TypeReference<HashMap<String, Double>>            TYPE_REF_MAP_STRING_DOUBLE      = new TypeReference<HashMap<String, Double>>() {};
+    TypeReference<HashMap<String, String>>            TYPE_REF_MAP_STRING_STRING      = new TypeReference<HashMap<String, String>>() {};
 
-    public JsonNode deserializeJson(final String json) throws IOException {
-        return getObjectMapper().readTree(json);
-    }
+    JsonNode deserializeJson(String json) throws IOException;
 
-    public <T> T deserializeJson(final String json, final Class<T> clazz) throws IOException {
-        return getObjectMapper().readValue(json, clazz);
-    }
+    <T> T deserializeJson(String json, Class<T> clazz) throws IOException;
 
-    public <T> T deserializeJson(final String json, final TypeReference<T> typeRef) throws IOException {
-        return getObjectMapper().readValue(json, typeRef);
-    }
+    <T> T deserializeJson(String json, TypeReference<T> typeRef) throws IOException;
 
-    public <T> T deserializeJson(final String json, final JavaType type) throws IOException {
-        return getObjectMapper().readValue(json, type);
-    }
+    <T> T deserializeJson(String json, JavaType type) throws IOException;
 
-    public JsonNode deserializeJson(final InputStream input) throws IOException {
-        return getObjectMapper().readTree(input);
-    }
+    JsonNode deserializeJson(InputStream input) throws IOException;
 
-    public Map<String, String> deserializeJsonToMapOfStrings(final String json) throws IOException {
-        return getObjectMapper().readValue(json, TYPE_REF_MAP_STRING_STRING);
-    }
+    Map<String, String> deserializeJsonToMapOfStrings(String json) throws IOException;
 
-    public <T> String toJson(final T instance) throws IOException {
-        return getObjectMapper().writeValueAsString(instance);
-    }
+    <T> String toJson(T instance) throws IOException;
 
-    public JsonNode deserializeYaml(final String yaml) throws IOException {
-        return _yamlObjectMapper.readTree(yaml);
-    }
+    JsonNode deserializeYaml(String yaml) throws IOException;
 
-    public <T> T deserializeYaml(final String yaml, Class<T> clazz) throws IOException {
-        return _yamlObjectMapper.readValue(yaml, clazz);
-    }
+    <T> T deserializeYaml(String yaml, Class<T> clazz) throws IOException;
 
-    public <T> T deserializeYaml(final String yaml, final TypeReference<T> typeRef) throws IOException {
-        return _yamlObjectMapper.readValue(yaml, typeRef);
-    }
+    <T> T deserializeYaml(String yaml, TypeReference<T> typeRef) throws IOException;
 
-    public <T> T deserializeYaml(final String json, final JavaType type) throws IOException {
-        return _yamlObjectMapper.readValue(json, type);
-    }
+    <T> T deserializeYaml(String json, JavaType type) throws IOException;
 
-    public JsonNode deserializeYaml(final InputStream input) throws IOException {
-        return _yamlObjectMapper.readTree(input);
-    }
+    JsonNode deserializeYaml(InputStream input) throws IOException;
 
-    public <T> T deserializeYaml(final InputStream input, final TypeReference<T> typeRef) throws IOException {
-        return _yamlObjectMapper.readValue(input, typeRef);
-    }
+    <T> T deserializeYaml(InputStream input, TypeReference<T> typeRef) throws IOException;
 
-    public <T> String toYaml(final T instance) throws IOException {
-        return _yamlObjectMapper.writeValueAsString(instance);
-    }
+    <T> String toYaml(T instance) throws IOException;
 
-    public TypeFactory getTypeFactory() {
-        return getObjectMapper().getTypeFactory();
-    }
+    String toXml(Document document) throws TransformerException;
 
-    private ObjectMapper getObjectMapper() {
-        return _objectMapper == null ? _objectMapper = _builder.build() : _objectMapper;
-    }
+    void toXml(Document document, Writer writer) throws TransformerException;
 
-    private final Jackson2ObjectMapperBuilder _builder;
+    String toXml(Document document, Properties properties) throws TransformerException;
 
-    private ObjectMapper _objectMapper;
-    private YamlObjectMapper _yamlObjectMapper = new YamlObjectMapper();
+    void toXml(Document document, Writer writer, Properties properties) throws TransformerException;
+
+    ObjectMapper getObjectMapper();
+
+    YamlObjectMapper getYamlObjectMapper();
+
+    DocumentBuilder getDocumentBuilder() throws ParserConfigurationException;
+
+    SAXParser getSAXParser() throws ParserConfigurationException, SAXException;
+
+    Document parse(Resource plainXml) throws IOException, SAXException;
+
+    Document parse(String plainXml) throws IOException, SAXException;
+
+    Document parse(InputStream plainXml) throws IOException, SAXException;
 }
