@@ -4,10 +4,11 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JavaType;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.google.common.collect.ImmutableMap;
-import org.apache.commons.collections.MapUtils;
+import org.nrg.framework.services.impl.ValidationHandler;
+import org.nrg.framework.utilities.ImmutableProperties;
 import org.springframework.core.io.Resource;
 import org.w3c.dom.Document;
+import org.xml.sax.InputSource;
 import org.xml.sax.SAXException;
 
 import javax.xml.parsers.DocumentBuilder;
@@ -17,6 +18,7 @@ import javax.xml.transform.OutputKeys;
 import javax.xml.transform.TransformerException;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.Reader;
 import java.io.Writer;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -24,12 +26,16 @@ import java.util.Map;
 import java.util.Properties;
 
 public interface SerializerService {
-    Properties DEFAULT_XML_TRANSFORM_PROPERTIES = MapUtils.toProperties(ImmutableMap.of(OutputKeys.INDENT, "yes", "{http://xml.apache.org/xslt}indent-amount", "4"));
+    Properties DEFAULT_XML_TRANSFORM_PROPERTIES = ImmutableProperties.builder().property(OutputKeys.INDENT, "yes").property("{http://xml.apache.org/xslt}indent-amount", "4").build();
 
-    TypeReference<ArrayList<String>>                  TYPE_REF_LIST_STRING            = new TypeReference<ArrayList<String>>() {};
-    TypeReference<HashMap<String, ArrayList<String>>> TYPE_REF_MAP_STRING_LIST_STRING = new TypeReference<HashMap<String, ArrayList<String>>>() {};
-    TypeReference<HashMap<String, Double>>            TYPE_REF_MAP_STRING_DOUBLE      = new TypeReference<HashMap<String, Double>>() {};
-    TypeReference<HashMap<String, String>>            TYPE_REF_MAP_STRING_STRING      = new TypeReference<HashMap<String, String>>() {};
+    TypeReference<ArrayList<String>>                  TYPE_REF_LIST_STRING            = new TypeReference<ArrayList<String>>() {
+    };
+    TypeReference<HashMap<String, ArrayList<String>>> TYPE_REF_MAP_STRING_LIST_STRING = new TypeReference<HashMap<String, ArrayList<String>>>() {
+    };
+    TypeReference<HashMap<String, Double>>            TYPE_REF_MAP_STRING_DOUBLE      = new TypeReference<HashMap<String, Double>>() {
+    };
+    TypeReference<HashMap<String, String>>            TYPE_REF_MAP_STRING_STRING      = new TypeReference<HashMap<String, String>>() {
+    };
 
     JsonNode deserializeJson(String json) throws IOException;
 
@@ -80,4 +86,14 @@ public interface SerializerService {
     Document parse(String plainXml) throws IOException, SAXException;
 
     Document parse(InputStream plainXml) throws IOException, SAXException;
+
+    ValidationHandler validateSchema(final String documentUrl, final String schemaLocations) throws Exception;
+
+    ValidationHandler validateReader(final Reader stream, final String schemaLocations) throws Exception;
+
+    ValidationHandler validateInputStream(final InputStream stream, final String schemaLocations) throws Exception;
+
+    ValidationHandler validateString(final String xml, final String schemaLocations) throws Exception;
+
+    ValidationHandler validate(final InputSource inputSource, final String schemaLocations) throws Exception;
 }

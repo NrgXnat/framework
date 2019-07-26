@@ -14,7 +14,7 @@ import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.hibernate4.Hibernate4Module;
 import org.nrg.framework.beans.Beans;
-import org.nrg.framework.configuration.XmlHandlerFactoryConfig;
+import org.nrg.framework.configuration.SerializerConfig;
 import org.nrg.framework.exceptions.NrgServiceException;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
@@ -28,7 +28,7 @@ import java.util.Map;
 
 @Configuration
 @ComponentScan("org.nrg.framework.services.impl")
-@Import(XmlHandlerFactoryConfig.class)
+@Import(SerializerConfig.class)
 public class TestMarshallerCacheServiceConfiguration {
     @Bean
     public Jackson2ObjectMapperBuilder objectMapperBuilder() throws NrgServiceException {

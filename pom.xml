@@ -14,11 +14,10 @@
     <parent>
         <groupId>org.nrg</groupId>
         <artifactId>parent</artifactId>
-        <version>1.7.5.3-xxx92</version>
+        <version>1.7.5.4-SNAPSHOT</version>
     </parent>
 
     <artifactId>framework</artifactId>
-    <version>1.7.5.3-xxx92</version>
 
     <name>NRG Common Framework</name>
     <description>Defines the common framework for NRG services and libraries.</description>
