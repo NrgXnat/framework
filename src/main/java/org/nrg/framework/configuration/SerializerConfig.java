@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.hibernate4.Hibernate4Module;
 import org.nrg.framework.beans.Beans;
 import org.nrg.framework.exceptions.NrgServiceException;
+import org.nrg.framework.services.SerializerService;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.converter.json.Jackson2ObjectMapperBuilder;
@@ -70,5 +71,10 @@ public class SerializerConfig {
         } catch (TransformerConfigurationException e) {
             throw new NrgServiceException("Failed to set 'Secure Processing' feature on TransformerFactory implementation of type " + factory.getClass(), e);
         }
+    }
+
+    @Bean
+    public SerializerService serializerService(final Jackson2ObjectMapperBuilder builder, final DocumentBuilderFactory documentBuilderFactory, final SAXParserFactory saxParserFactory, final TransformerFactory transformerFactory) throws SAXNotSupportedException, SAXNotRecognizedException, ParserConfigurationException {
+        return new SerializerService(builder, documentBuilderFactory, saxParserFactory, transformerFactory);
     }
 }
