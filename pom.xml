@@ -14,7 +14,7 @@
     <parent>
         <groupId>org.nrg</groupId>
         <artifactId>parent</artifactId>
-        <version>1.8.0-eventservice-SNAPSHOT</version>
+        <version>1.7.6-rsnademo-SNAPSHOT</version>
     </parent>
 
     <artifactId>framework</artifactId>
