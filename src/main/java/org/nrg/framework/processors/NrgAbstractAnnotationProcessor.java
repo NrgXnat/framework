@@ -95,14 +95,19 @@ public abstract class NrgAbstractAnnotationProcessor<A extends Annotation> exten
             return false;
         }
 
+        final Set<? extends Element> elements = roundEnv.getElementsAnnotatedWith(_class);
+        if (elements.isEmpty()) {
+            return false;
+        }
+
         messager.printMessage(Diagnostic.Kind.NOTE, "Beginning processing for the " + _class.getName() + " annotation.");
         final Map<String, Map<String, String>> outputs = new LinkedHashMap<>();
-        for (final Element element : roundEnv.getElementsAnnotatedWith(_class)) {
+        for (final Element element : elements) {
             if (!(element instanceof TypeElement)) {
                 continue;
             }
             final TypeElement typeElement = (TypeElement) element;
-            messager.printMessage(Diagnostic.Kind.NOTE, "Found the " + typeElement.toString() + " class.");
+            messager.printMessage(Diagnostic.Kind.NOTE, "Found the " + typeElement + " class.");
 
             final A annotation = typeElement.getAnnotation(_class);
             if (annotation == null) {
@@ -112,7 +117,7 @@ public abstract class NrgAbstractAnnotationProcessor<A extends Annotation> exten
                 continue;
             }
 
-            messager.printMessage(Diagnostic.Kind.NOTE, "Processing the " + typeElement.toString() + " class.");
+            messager.printMessage(Diagnostic.Kind.NOTE, "Processing the " + typeElement + " class.");
             outputs.put(xnatize(getPropertiesName(typeElement, annotation)), processAnnotation(typeElement, annotation));
         }
 
