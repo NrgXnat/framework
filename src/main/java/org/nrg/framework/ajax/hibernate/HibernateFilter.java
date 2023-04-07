@@ -3,21 +3,21 @@ package org.nrg.framework.ajax.hibernate;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonValue;
-import lombok.*;
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.EqualsAndHashCode;
+import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
 import org.hibernate.criterion.Criterion;
 import org.hibernate.criterion.MatchMode;
 import org.hibernate.criterion.Restrictions;
-import org.hibernate.metadata.ClassMetadata;
-import org.hibernate.type.LongType;
-import org.hibernate.type.Type;
 import org.nrg.framework.ajax.Filter;
 import org.nrg.framework.ajax.sql.NumericFilter;
 import org.nrg.framework.ajax.sql.StringFilter;
 import org.nrg.framework.ajax.sql.TimestampFilter;
 import org.nrg.framework.orm.hibernate.AbstractHibernateDAO;
 
-import java.util.ArrayList;
+import javax.persistence.metamodel.EntityType;
 import java.util.Arrays;
 import java.util.List;
 
@@ -44,14 +44,14 @@ public class HibernateFilter extends Filter {
     private List<HibernateFilter> orFilters;
 
     @JsonIgnore
-    public Criterion makeCriterion(String property, ClassMetadata classMetadata) {
+    public Criterion makeCriterion(String property, EntityType<?> entityType) {
         Criterion c = null;
         if (orFilters != null && !orFilters.isEmpty()) {
-            Criterion[] subCriteria = getSubCriteria(orFilters, property, classMetadata);
+            Criterion[] subCriteria = getSubCriteria(orFilters, property, entityType);
             c = Restrictions.or(subCriteria);
         }
         if (andFilters != null && !andFilters.isEmpty()) {
-            Criterion[] subCriteria = getSubCriteria(andFilters, property, classMetadata);
+            Criterion[] subCriteria = getSubCriteria(andFilters, property, entityType);
             if (c != null) {
                 c = Restrictions.and(Restrictions.and(subCriteria), c);
             } else {
@@ -68,13 +68,13 @@ public class HibernateFilter extends Filter {
             case GT:
             case LE:
             case GE:
-                value = handleLongType(value, classMetadata.getPropertyType(property));
+                value = handleLongType(value, entityType.getAttribute(property).getJavaType());
                 break;
             case IN:
-                values = Arrays.stream(values).map(value1 -> handleLongType(value1, classMetadata.getPropertyType(property))).toArray();
+                values = Arrays.stream(values).map(value1 -> handleLongType(value1, entityType.getAttribute(property).getJavaType())).toArray();
             case BETWEEN:
-                lo = handleLongType(lo, classMetadata.getPropertyType(property));
-                hi = handleLongType(hi, classMetadata.getPropertyType(property));
+                lo = handleLongType(lo, entityType.getAttribute(property).getJavaType());
+                hi = handleLongType(hi, entityType.getAttribute(property).getJavaType());
                 break;
             case ILIKE:
             case LIKE:
@@ -120,9 +120,9 @@ public class HibernateFilter extends Filter {
         return not ? Restrictions.not(c) : c;
     }
 
-    private Criterion[] getSubCriteria(List<HibernateFilter> filters, String property, ClassMetadata classMetadata) {
+    private Criterion[] getSubCriteria(List<HibernateFilter> filters, String property, EntityType<?> entityType) {
         return filters.stream()
-                .map(f -> f.makeCriterion(property, classMetadata))
+                .map(f -> f.makeCriterion(property, entityType))
                 .toArray(Criterion[]::new);
     }
 
@@ -132,8 +132,8 @@ public class HibernateFilter extends Filter {
      * @param type the column type
      * @return the value with proper type
      */
-    private Object handleLongType(Object v, Type type) {
-        if (v instanceof Number && type instanceof LongType) {
+    private Object handleLongType(Object v, Class<?> type) {
+        if (v instanceof Number && type.isAssignableFrom(Long.class)) {
             v = ((Number) v).longValue();
         }
         return v;
@@ -151,7 +151,7 @@ public class HibernateFilter extends Filter {
         IN("in"),
         BETWEEN("between");
 
-        String op;
+        final String op;
         Operator(String op) {
             this.op = op;
         }

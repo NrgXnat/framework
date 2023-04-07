@@ -11,6 +11,12 @@ package org.nrg.framework.orm.hibernate;
 
 import org.hibernate.cfg.ImprovedNamingStrategy;
 
+/**
+ * Old implementation of naming strategy.
+ *
+ * @deprecated
+ */
+@Deprecated
 public class PrefixedTableNamingStrategy extends ImprovedNamingStrategy {
     public PrefixedTableNamingStrategy() {
         //

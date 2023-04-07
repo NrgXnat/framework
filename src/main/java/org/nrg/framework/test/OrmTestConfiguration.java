@@ -11,13 +11,13 @@ package org.nrg.framework.test;
 
 import org.h2.Driver;
 import org.hibernate.SessionFactory;
-import org.hibernate.cache.ehcache.SingletonEhCacheRegionFactory;
-import org.hibernate.cache.spi.RegionFactory;
-import org.hibernate.cfg.ImprovedNamingStrategy;
+import org.hibernate.boot.model.naming.ImplicitNamingStrategy;
+import org.hibernate.boot.model.naming.ImplicitNamingStrategyLegacyHbmImpl;
+import org.hibernate.boot.model.naming.PhysicalNamingStrategy;
 import org.nrg.framework.orm.DatabaseHelper;
 import org.nrg.framework.orm.hibernate.AggregatedAnnotationSessionFactoryBean;
 import org.nrg.framework.orm.hibernate.HibernateEntityPackageList;
-import org.nrg.framework.orm.hibernate.PrefixedTableNamingStrategy;
+import org.nrg.framework.orm.hibernate.PrefixedImplicitNamingStrategy;
 import org.springframework.beans.factory.FactoryBean;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -27,7 +27,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.datasource.SimpleDriverDataSource;
-import org.springframework.orm.hibernate4.HibernateTransactionManager;
+import org.springframework.orm.hibernate5.HibernateTransactionManager;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
 import org.springframework.transaction.support.ResourceTransactionManager;
@@ -56,8 +56,8 @@ public class OrmTestConfiguration {
     }
 
     @Bean
-    public ImprovedNamingStrategy namingStrategy() {
-        return new PrefixedTableNamingStrategy("xhbm");
+    public PhysicalNamingStrategy namingStrategy() {
+        return new PrefixedImplicitNamingStrategy("xhbm");
     }
 
     @Bean
@@ -69,6 +69,8 @@ public class OrmTestConfiguration {
         properties.setProperty("hibernate.show_sql", "false");
         properties.setProperty("hibernate.cache.use_second_level_cache", "true");
         properties.setProperty("hibernate.cache.use_query_cache", "true");
+        properties.setProperty("hibernate.cache.region.factory_class", "org.hibernate.cache.jcache.internal.JCacheRegionFactory");
+        properties.setProperty("hibernate.javax.cache.provider", "org.ehcache.jsr107.EhcacheCachingProvider");
 
         final PropertiesFactoryBean bean = new PropertiesFactoryBean();
         bean.setProperties(properties);
@@ -76,22 +78,17 @@ public class OrmTestConfiguration {
     }
 
     @Bean
-    public RegionFactory regionFactory(@Qualifier("hibernateProperties") final Properties properties) {
-        return new SingletonEhCacheRegionFactory(properties);
-    }
-
-    @Bean
-    public FactoryBean<SessionFactory> sessionFactory(final RegionFactory factory,
-                                                      final DataSource dataSource,
+    public FactoryBean<SessionFactory> sessionFactory(final DataSource dataSource,
                                                       @Qualifier("hibernateProperties") final Properties properties,
-                                                      final ImprovedNamingStrategy namingStrategy,
+                                                      final PhysicalNamingStrategy namingStrategy,
                                                       @Autowired(required = false) final List<HibernateEntityPackageList> packageLists) {
         final AggregatedAnnotationSessionFactoryBean bean = new AggregatedAnnotationSessionFactoryBean();
         bean.setEntityPackageLists(packageLists);
-        bean.setCacheRegionFactory(factory);
+        // bean.setCacheRegionFactory(factory);
         bean.setDataSource(dataSource);
         bean.setHibernateProperties(properties);
-        bean.setNamingStrategy(namingStrategy);
+        bean.setImplicitNamingStrategy(new ImplicitNamingStrategyLegacyHbmImpl());
+        bean.setPhysicalNamingStrategy(namingStrategy);
         return bean;
     }
 

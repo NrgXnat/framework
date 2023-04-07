@@ -14,17 +14,27 @@ import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.tuple.Pair;
 import org.apache.commons.text.StringSubstitutor;
-import org.hibernate.*;
-import org.hibernate.criterion.*;
+import org.hibernate.Criteria;
+import org.hibernate.Hibernate;
+import org.hibernate.HibernateException;
+import org.hibernate.LockOptions;
+import org.hibernate.NonUniqueObjectException;
+import org.hibernate.Session;
+import org.hibernate.SessionFactory;
+import org.hibernate.criterion.Criterion;
+import org.hibernate.criterion.Example;
+import org.hibernate.criterion.Order;
+import org.hibernate.criterion.Projections;
+import org.hibernate.criterion.Restrictions;
 import org.hibernate.envers.AuditReader;
 import org.hibernate.envers.AuditReaderFactory;
-import org.hibernate.metadata.ClassMetadata;
 import org.nrg.framework.ajax.PaginatedRequest;
 import org.nrg.framework.ajax.hibernate.HibernatePaginatedRequest;
 import org.nrg.framework.generics.AbstractParameterizedWorker;
 import org.nrg.framework.generics.GenericUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 
+import javax.persistence.metamodel.EntityType;
 import java.io.Serializable;
 import java.util.Date;
 import java.util.HashMap;
@@ -56,10 +66,10 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
         }
 
         final Class<E> parameterizedType = getParameterizedType();
-        _isAuditable = HibernateUtils.isAuditable(parameterizedType);
-        _cacheRegion = extractCacheRegion(parameterizedType);
+        _isAuditable           = HibernateUtils.isAuditable(parameterizedType);
+        _cacheRegion           = extractCacheRegion(parameterizedType);
         _addDistinctRootEntity = HibernateUtils.hasEagerlyFetchedCollection(parameterizedType);
-        _hqlExistsBody = getHqlExistsComponent(HQL_EXISTS_BODY, "type", parameterizedType.getName());
+        _hqlExistsBody         = getHqlExistsComponent(HQL_EXISTS_BODY, "type", parameterizedType.getName());
     }
 
     public static Order getOrder(final String sortColumn, final PaginatedRequest.SortDir sortDir) {
@@ -162,8 +172,8 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
     public List<E> findPaginated(final HibernatePaginatedRequest paginatedRequest) {
         final Criteria criteria = getCriteriaForType();
         if (paginatedRequest.hasFilters()) {
-            ClassMetadata classMetadata = getSession().getSessionFactory().getClassMetadata(getParameterizedType());
-            for (Criterion criterion : paginatedRequest.getCriterion(classMetadata)) {
+            EntityType<E> entityType = getSession().getSessionFactory().getMetamodel().entity(getParameterizedType());
+            for (Criterion criterion : paginatedRequest.getCriterion(entityType)) {
                 criteria.add(criterion);
             }
         }
