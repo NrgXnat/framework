@@ -1,6 +1,5 @@
 package org.nrg.framework.utilities;
 
-import com.google.common.collect.Maps;
 import org.apache.commons.lang3.StringUtils;
 
 import java.util.*;
@@ -11,6 +10,7 @@ import java.util.*;
  * that also contains the property. This lets you combine default property values and easily override those with other
  * sets of values that may contain only a few properties.
  */
+@SuppressWarnings("unused")
 public class OrderedProperties extends Properties {
     /**
      * Creates the ordered properties set from the submitted properties objects. The properties objects should in order
@@ -36,12 +36,12 @@ public class OrderedProperties extends Properties {
     }
 
     public Properties getProperties(final String key) {
-        return _entries.containsKey(key) ? _entries.get(key) : EMPTY_PROPERTIES;
+        return _entries.getOrDefault(key, EMPTY_PROPERTIES);
     }
 
     public Properties getPropertiesForNamespace(final String prefix) {
-        final String prefixPeriod = StringUtils.appendIfMissing(prefix, ".");
-        final Properties properties = new Properties();
+        final String     prefixPeriod = StringUtils.appendIfMissing(prefix, ".");
+        final Properties properties   = new Properties();
         for (final String name : stringPropertyNames()) {
             if (name.startsWith(prefixPeriod)) {
                 properties.setProperty(StringUtils.removeStart(name, prefixPeriod), getProperty(name));
@@ -51,5 +51,6 @@ public class OrderedProperties extends Properties {
     }
 
     private static final Properties EMPTY_PROPERTIES = new Properties();
-    private final Map<String, Properties> _entries = Maps.newHashMap();
+
+    private final Map<String, Properties> _entries = new HashMap<>();
 }

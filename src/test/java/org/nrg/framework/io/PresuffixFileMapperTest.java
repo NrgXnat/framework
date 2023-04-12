@@ -9,13 +9,12 @@
 
 package org.nrg.framework.io;
 
-import com.google.common.base.Function;
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.io.File;
+import java.util.function.Function;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
+import static org.assertj.core.api.AssertionsForClassTypes.assertThat;
 
 /**
  * @author Kevin A. Archie &lt;karchie@wustl.edu&gt;
@@ -27,11 +26,11 @@ public class PresuffixFileMapperTest {
     @Test
     public void testMap() {
         final Function<File, File> mapper = new PresuffixFileMapper("-mod");
+
         final File fooFile = mapper.apply(new File("foo"));
-        assertNotNull(fooFile);
-        assertEquals("foo-mod", fooFile.getName());
+        assertThat(fooFile).isNotNull().hasName("foo-mod");
+
         final File barFile = mapper.apply(new File("bar/baz.dat"));
-        assertNotNull(barFile);
-        assertEquals("bar" + File.separator + "baz-mod.dat", barFile.getPath());
+        assertThat(barFile).isNotNull().hasParent("bar").hasName("baz-mod.dat");
     }
 }

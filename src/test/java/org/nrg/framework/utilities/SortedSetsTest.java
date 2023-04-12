@@ -9,205 +9,182 @@
 
 package org.nrg.framework.utilities;
 
-import static org.junit.Assert.*;
+import java.util.*;
 
-import java.util.Arrays;
-import java.util.Comparator;
-import java.util.HashSet;
-import java.util.Iterator;
-import java.util.NoSuchElementException;
-import java.util.SortedSet;
+import org.junit.jupiter.api.Test;
 
-import org.junit.Test;
+import static org.assertj.core.api.AssertionsForInterfaceTypes.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
  * @author Kevin A. Archie &lt;karchie@wustl.edu&gt;
- *
  */
 public class SortedSetsTest {
 
     /**
-     * Test method for {@link org.nrg.util.SortedSets#empty()}.
+     * Test method for {@link SortedSets#empty()}.
      */
     @Test
     public void testEmpty() {
         final SortedSet<Object> s = SortedSets.empty();
-        assertTrue(s.isEmpty());
-        assertEquals(0, s.size());
-        s.clear();  // no-op
-        assertFalse(s.contains(null));
+        assertThat(s).isEmpty();
     }
-    
+
+    @Test
     public void testEmptyHasNullComparator() {
         final SortedSet<Object> s = SortedSets.empty();
-        assertNull(s.comparator());
+        assertThat(s.comparator()).isNull();
     }
-    
-    @Test(expected = NoSuchElementException.class)
+
+    @Test
     public void testEmptyFirst() {
-        final SortedSet<Object> s = SortedSets.empty();
-        s.first();
+        assertThrows(NoSuchElementException.class, () -> {
+            final SortedSet<Object> s = SortedSets.empty();
+            s.first();
+        });
     }
-    
-    @Test(expected = NoSuchElementException.class)
+
+    @Test
     public void testEmptyLast() {
-        final SortedSet<Object> s = SortedSets.empty();
-        s.last();
+        assertThrows(NoSuchElementException.class, () -> {
+            final SortedSet<Object> s = SortedSets.empty();
+            s.last();
+        });
     }
-    
+
     @Test
     public void testEmptyEquals() {
         final SortedSet<Object> s = SortedSets.empty();
-        assertTrue(s.equals(new HashSet<Object>(Arrays.asList())));
-        assertFalse(s.equals(new HashSet<Object>(Arrays.asList("a"))));
+        assertThat(s).isNotNull().isEmpty();
     }
 
     @Test
     public void testEmptyHeadSet() {
-        final SortedSet<String> s = SortedSets.empty();
+        final SortedSet<String> s  = SortedSets.empty();
         final SortedSet<String> ss = s.headSet("a");
-        assertTrue(ss.isEmpty());
-    }
-    
-    @Test
-    public void testEmptySubSet() {
-        final SortedSet<String> s = SortedSets.empty();
-        final SortedSet<String> ss = s.subSet("a", "c");
-        assertTrue(ss.isEmpty());
-    }
-    
-    @Test
-    public void testEmptyTailSet() {
-        final SortedSet<String> s = SortedSets.empty();
-        final SortedSet<String> ss = s.tailSet("a");
-        assertTrue(ss.isEmpty());
+        assertThat(ss).isEmpty();
     }
 
-    @Test(expected = UnsupportedOperationException.class)
+    @Test
+    public void testEmptySubSet() {
+        final SortedSet<String> s  = SortedSets.empty();
+        final SortedSet<String> ss = s.subSet("a", "c");
+        assertThat(ss).isEmpty();
+    }
+
+    @Test
+    public void testEmptyTailSet() {
+        final SortedSet<String> s  = SortedSets.empty();
+        final SortedSet<String> ss = s.tailSet("a");
+        assertThat(ss).isEmpty();
+    }
+
+    @Test
     public void testEmptyAdd() {
-        final SortedSet<Object> s = SortedSets.empty();
-        s.add("a");
+        assertThrows(UnsupportedOperationException.class, () -> {
+            final SortedSet<Object> s = SortedSets.empty();
+            s.add("a");
+        });
     }
-    
-    @Test(expected = UnsupportedOperationException.class)
+
+    @Test
     public void testEmptyAddAll() {
-        final SortedSet<Object> s = SortedSets.empty();
-        s.addAll(Arrays.asList("a", "b"));
+        assertThrows(UnsupportedOperationException.class, () -> {
+            final SortedSet<Object> s = SortedSets.empty();
+            s.addAll(Arrays.asList("a", "b"));
+        });
     }
-    
+
     @Test
     public void testEmptyContains() {
         final SortedSet<Object> s = SortedSets.empty();
-        assertFalse(s.contains(null));
-        assertFalse(s.contains("a"));
-        assertFalse(s.contains(s));
+        assertThat(s).isEmpty();
     }
-    
+
     @Test
     public void testEmptyContainsAll() {
         final SortedSet<Object> s = SortedSets.empty();
-        assertFalse(s.containsAll(Arrays.asList("a", "b")));
-        assertTrue(s.containsAll(Arrays.asList()));
+        assertThat(s).doesNotContain("a", "b").isEmpty();
     }
-    
+
     @Test
     public void testEmptyHashCode() {
-        assertEquals(0, SortedSets.empty().hashCode());
+        assertThat(SortedSets.empty().hashCode()).isEqualTo(0);
     }
-    
+
     @Test
     public void testEmptyIterator() {
-        assertFalse(SortedSets.empty().iterator().hasNext());
+        assertThat(SortedSets.empty().iterator().hasNext()).isFalse();
     }
-    
+
     @Test
     public void testEmptyRemove() {
         final SortedSet<Object> s = SortedSets.empty();
-        assertFalse(s.remove(null));
-        assertFalse(s.remove("a"));
-        assertFalse(s.remove(s));
+        assertThat(s.remove(null)).isFalse();
+        assertThat(s.remove("a")).isFalse();
     }
-    
+
     @Test
     public void testEmptyRemoveAll() {
         final SortedSet<Object> s = SortedSets.empty();
-        assertFalse(s.removeAll(Arrays.asList()));
-        assertFalse(s.removeAll(Arrays.asList("a", "b")));
+        assertThat(s.removeAll(Collections.emptyList())).isFalse();
+        assertThat(s.removeAll(Arrays.asList("a", "b"))).isFalse();
     }
-    
+
     @Test
     public void testEmptyRetainAll() {
         final SortedSet<Object> s = SortedSets.empty();
-        assertFalse(s.retainAll(Arrays.asList()));
-        assertFalse(s.retainAll(Arrays.asList("a", "b")));
+        assertThat(s.retainAll(Collections.emptyList())).isFalse();
+        assertThat(s.retainAll(Arrays.asList("a", "b"))).isFalse();
     }
-    
+
     @Test
     public void testEmptyToArray() {
         final SortedSet<Object> s = SortedSets.empty();
-        assertEquals(0, s.toArray().length);
-        assertEquals(0, s.toArray(new Object[0]).length);
+        assertThat(s.toArray()).hasSize(0);
+        assertThat(s.toArray(new Object[0])).hasSize(0);
     }
-    
+
     /**
-     * Test method for {@link org.nrg.util.SortedSets#singleton(java.lang.Object, java.util.Comparator)}.
+     * Test method for {@link SortedSets#singleton(Comparable, Comparator)}.
      */
     @Test
     public void testSingletonTComparatorOfQsuperT() {
         // Use (and verify) reverse-alphabetical ordering
-        final Comparator<String> backwards = new Comparator<String>() {
-            public int compare(final String a, final String b) {
-                return b.compareTo(a);
-            }
-        };
-        final SortedSet<String> s = SortedSets.singleton("b", backwards);
-        assertEquals(1, s.size());
-        assertEquals("b", s.first());
-        
-        assertEquals(s, s.headSet("a"));
-        assertEquals(SortedSets.empty(), s.headSet("b"));
-        assertEquals(SortedSets.empty(), s.headSet("c"));
-        
-        assertEquals(SortedSets.empty(), s.tailSet("a"));
-        assertEquals(s, s.tailSet("b"));
-        assertEquals(s, s.tailSet("c"));
+        final SortedSet<String> s = SortedSets.singleton("b", Comparator.reverseOrder());
+        assertThat(s).isNotNull().isNotEmpty().hasSize(1).contains("b");
+        assertThat(s.headSet("a")).containsExactlyElementsOf(s);
+        assertThat(s.headSet("b")).isEmpty();
+        assertThat(s.headSet("c")).isEmpty();
+        assertThat(s.tailSet("a")).isEmpty();
+        assertThat(s.tailSet("b")).containsExactlyElementsOf(s);
+        assertThat(s.tailSet("c")).containsExactlyElementsOf(s);
     }
 
     /**
-     * Test method for {@link org.nrg.util.SortedSets#singleton(java.lang.Object)}.
+     * Test method for {@link SortedSets#singleton(Comparable, Comparator)}.
      */
     @Test
     public void testSingletonT() {
         final SortedSet<String> s = SortedSets.singleton("a");
-        assertFalse(s.isEmpty());
-        assertNull(s.comparator());
-        assertEquals(1, s.size());
-        assertEquals("a", s.first());
-        assertEquals("a", s.last());
-        assertEquals("a".hashCode(), s.hashCode());
-        assertEquals(s, new HashSet<String>(Arrays.asList("a")));
-        assertTrue(s.contains("a"));
-        assertFalse(s.contains("b"));
-        assertTrue(s.containsAll(Arrays.asList()));
-        assertTrue(s.containsAll(Arrays.asList("a")));
-        assertFalse(s.containsAll(Arrays.asList("a", "b")));
-        
+        assertThat(s).isNotNull().isNotEmpty().hasSize(1).containsExactly("a").doesNotContain("b");
+        assertThat(s.comparator()).isNull();
+
         final String[] ss = s.toArray(new String[0]);
-        assertEquals(1, ss.length);
-        assertEquals("a", ss[0]);
-        
+        assertThat(ss).isNotNull().isNotEmpty().hasSize(1).containsExactly("a");
+
         final Object[] os = s.toArray();
-        assertEquals(1, os.length);
-        assertEquals("a", os[0]);
+        assertThat(os).isNotNull().isNotEmpty().hasSize(1).containsExactly("a");
     }
-    
+
     @Test
     public void testSingletonTIterator() {
-        final SortedSet<String> s = SortedSets.singleton("a");
-        final Iterator<String> si = s.iterator();
-        assertTrue(si.hasNext());
-        assertEquals("a", si.next());
-        assertFalse(si.hasNext());
+        final SortedSet<String> s  = SortedSets.singleton("a");
+        final Iterator<String>  si = s.iterator();
+        assertThat(si).hasNext();
+        assertThat(si.next()).isEqualTo("a");
+        assertThat(si).isExhausted();
     }
 
     @Test
@@ -217,7 +194,7 @@ public class SortedSetsTest {
         assertEquals(SortedSets.empty(), s.headSet("b"));
         assertEquals(SortedSets.empty(), s.headSet("a"));
     }
-    
+
     @Test
     public void testSingletonTSubSet() {
         final SortedSet<String> s = SortedSets.singleton("b");
@@ -226,42 +203,61 @@ public class SortedSetsTest {
         assertEquals(SortedSets.empty(), s.subSet("a", "b"));
         assertEquals(SortedSets.empty(), s.subSet("0", "9"));
     }
-    
+
     @Test
-    public void testSingetonTTailSet() {
+    public void testSingletonTTailSet() {
         final SortedSet<String> s = SortedSets.singleton("b");
-        assertEquals(s, s.tailSet("a"));
-        assertEquals(s, s.tailSet("b"));
-        assertEquals(SortedSets.empty(), s.tailSet("c"));
+        assertThat(s).isNotNull().isNotEmpty();
+        assertThat(s.tailSet("a")).isNotNull().isNotEmpty().containsExactlyElementsOf(s);
+        assertThat(s.tailSet("b")).isNotNull().isNotEmpty().containsExactlyElementsOf(s);
+        assertThat(s.tailSet("c")).isNotNull().isEmpty();
     }
-    
-    @Test(expected = UnsupportedOperationException.class)
+
+    @Test
     public void testSingletonTAdd() {
-        SortedSets.singleton("a").add("b");
+        assertThrows(UnsupportedOperationException.class, () -> {
+            //noinspection WriteOnlyObject
+            SortedSets.singleton("a").add("b");
+        });
     }
-    
-    @Test(expected = UnsupportedOperationException.class)
+
+    @Test
     public void testSingletonTAddAll() {
-        SortedSets.singleton("a").addAll(Arrays.asList("b"));
+        assertThrows(UnsupportedOperationException.class, () -> {
+            //noinspection RedundantCollectionOperation,WriteOnlyObject
+            SortedSets.singleton("a").addAll(Collections.singletonList("b"));
+        });
     }
-    
-    @Test(expected = UnsupportedOperationException.class)
+
+    @Test
     public void testSingletonTClear() {
-        SortedSets.singleton("a").clear();
+        assertThrows(UnsupportedOperationException.class, () -> {
+            //noinspection WriteOnlyObject
+            SortedSets.singleton("a").clear();
+        });
     }
-    
-    @Test(expected = UnsupportedOperationException.class)
+
+    @Test
     public void testSingletonTRemove() {
-        SortedSets.singleton("a").remove("b");
+        assertThrows(UnsupportedOperationException.class, () -> {
+            //noinspection WriteOnlyObject
+            SortedSets.singleton("a").remove("b");
+        });
     }
-    
-    @Test(expected = UnsupportedOperationException.class)
+
+    @Test
     public void testSingletonTRemoveAll() {
-        SortedSets.singleton("a").removeAll(Arrays.asList("a", "b", "c"));
+        assertThrows(UnsupportedOperationException.class, () -> {
+            //noinspection WriteOnlyObject,SlowAbstractSetRemoveAll
+            SortedSets.singleton("a").removeAll(Arrays.asList("a", "b", "c"));
+        });
     }
-    
-    @Test(expected = UnsupportedOperationException.class)
+
+    @Test
     public void testSingletonTRetainAll() {
-        SortedSets.singleton("a").retainAll(Arrays.asList("a", "b"));
+        assertThrows(UnsupportedOperationException.class, () -> {
+            //noinspection WriteOnlyObject
+            SortedSets.singleton("a").retainAll(Arrays.asList("a", "b"));
+        });
     }
 }

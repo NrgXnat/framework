@@ -1,9 +1,7 @@
 package org.nrg.framework.utilities;
 
-import com.google.common.base.Predicate;
 import org.apache.commons.lang3.StringUtils;
 
-import javax.annotation.Nullable;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Properties;
@@ -14,13 +12,13 @@ public class PropertiesUtils {
     }
 
     /**
-     * Combines all of the specified properties objects, starting with the first object. This means that
+     * Combines all the specified properties objects, starting with the first object. This means that
      * properties that have the same key in different objects will end up with the value specified in
      * the last occurrence.
      *
      * @param properties The properties objects to be combined.
      *
-     * @return A single properties object containing all properties from all of the objects.
+     * @return A single properties object containing all properties from all the objects.
      */
     public static Properties combine(final Properties... properties) {
         final Properties aggregated = new Properties();
@@ -60,24 +58,5 @@ public class PropertiesUtils {
             map.put(items[index].toString(), items[index + 1]);
         }
         return map;
-    }
-
-    public static <T extends Properties> Predicate<T> empty() {
-        return new Predicate<T>() {
-            @Override
-            public boolean apply(@Nullable final T map) {
-                return map == null || map.isEmpty();
-            }
-        };
-    }
-
-    @SuppressWarnings("unused")
-    public static <T extends Properties> Predicate<T> notEmpty() {
-        return new Predicate<T>() {
-            @Override
-            public boolean apply(@Nullable final T map) {
-                return map != null && !map.isEmpty();
-            }
-        };
     }
 }

@@ -1,8 +1,8 @@
 package org.nrg.framework.beans;
 
 import com.google.common.collect.ImmutableMap;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.nrg.framework.utilities.BasicXnatResourceLocator;
 
 import java.io.IOException;
@@ -13,7 +13,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.nrg.framework.beans.Beans.getXnatDataModelBeansFromProperties;
 
 public class TestBeansUtils {
-    @Before
+    @BeforeEach
     public void setup() throws IOException {
         for (final String id : _properties.keySet()) {
             final Properties properties = _properties.get(id);

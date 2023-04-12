@@ -13,7 +13,6 @@ import static org.nrg.framework.utilities.Reflection.getParameterizedTypeForClas
 
 abstract public class AbstractParameterizedWorker<E> {
 
-    @SuppressWarnings("unchecked")
     protected AbstractParameterizedWorker() {
         this(null);
     }
@@ -27,7 +26,7 @@ abstract public class AbstractParameterizedWorker<E> {
     }
 
     @SuppressWarnings("unused")
-    public boolean isMatchingType(AbstractParameterizedWorker other) {
+    public boolean isMatchingType(AbstractParameterizedWorker<?> other) {
         return getParameterizedType().equals(other.getParameterizedType());
     }
 

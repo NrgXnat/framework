@@ -9,9 +9,8 @@
 
 package org.nrg.framework.orm.auditable;
 
+import lombok.extern.slf4j.Slf4j;
 import org.nrg.framework.orm.hibernate.AbstractHibernateEntityService;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 /**
@@ -20,10 +19,9 @@ import org.springframework.stereotype.Service;
  * @author Rick Herrick
  */
 @Service
+@Slf4j
 public class HibernateAuditableEntityService extends AbstractHibernateEntityService<AuditableEntity, AuditableEntityDAO> implements AuditableEntityService {
-    private static final Logger _log = LoggerFactory.getLogger(HibernateAuditableEntityService.class);
-
     public HibernateAuditableEntityService() {
-        _log.debug("Created a new instance of the HibernateAuditableEntityService class.");
+        log.debug("Created a new instance of the HibernateAuditableEntityService class.");
     }
 }

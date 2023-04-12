@@ -9,12 +9,13 @@
 
 package org.nrg.framework.utilities;
 
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 import org.nrg.framework.utilities.GraphUtils.CyclicGraphException;
 
 import java.util.*;
 
-import static org.junit.Assert.*;
+import static org.assertj.core.api.Assertions.fail;
+import static org.assertj.core.api.AssertionsForInterfaceTypes.assertThat;
 
 /**
  * @author Kevin A. Archie &lt;karchie@wustl.edu&gt;
@@ -31,20 +32,14 @@ public class GraphUtilsTest {
         m1.put("B", Collections.EMPTY_LIST);
         m1.put("C", Collections.EMPTY_LIST);
         final List s1 = GraphUtils.topologicalSort(m1);
-        assertEquals(3, s1.size());
-        assertTrue(s1.contains("A"));
-        assertTrue(s1.contains("B"));
-        assertTrue(s1.contains("C"));
+        assertThat(s1).isNotNull().isNotEmpty().hasSize(3).containsExactly("A", "B", "C");
 
         final Map m2 = new LinkedHashMap();
         m2.put("A", Collections.EMPTY_LIST);
         m2.put("B", asMutableList(new String[]{"A"}));
         m2.put("C", asMutableList(new String[]{"B"}));
         final List s2 = GraphUtils.topologicalSort(m2);
-        assertEquals(3, s2.size());
-        assertEquals("A", s2.get(0));
-        assertEquals("B", s2.get(1));
-        assertEquals("C", s2.get(2));
+        assertThat(s2).isNotNull().isNotEmpty().hasSize(3).containsExactly("A", "B", "C");
 
         final Map m3 = new LinkedHashMap();
         m3.put("A", Collections.EMPTY_LIST);
@@ -52,11 +47,11 @@ public class GraphUtilsTest {
         m3.put("C", asMutableList(new String[]{"A", "B"}));
         m3.put("D", asMutableList(new String[]{"C"}));
         final List s3 = GraphUtils.topologicalSort(m3);
-        assertEquals(4, s3.size());
-        assertTrue("A".equals(s3.get(0)) || "B".equals(s3.get(0)));
-        assertTrue("B".equals(s3.get(1)) || "A".equals(s3.get(1)));
-        assertEquals("C", s3.get(2));
-        assertEquals("D", s3.get(3));
+        assertThat(s3).isNotNull().isNotEmpty().hasSize(4);
+        assertThat((String) s3.get(0)).isNotNull().isNotEmpty().isIn("A", "B");
+        assertThat((String) s3.get(1)).isNotNull().isNotEmpty().isIn("A", "B");
+        assertThat((String) s3.get(2)).isNotNull().isNotEmpty().isEqualTo("C");
+        assertThat((String) s3.get(3)).isNotNull().isNotEmpty().isEqualTo("D");
 
         final Map m4 = new LinkedHashMap();
         m4.put("A", Collections.EMPTY_LIST);
@@ -68,9 +63,7 @@ public class GraphUtilsTest {
             fail("Expected CyclicGraphException");
         } catch (CyclicGraphException e) {
             final List sorted = (List) e.getPartialResult();
-            assertEquals(2, sorted.size());
-            assertEquals("A", sorted.get(0));
-            assertEquals("B", sorted.get(1));
+            assertThat(sorted).isNotNull().isNotEmpty().containsExactly("A", "B");
         }
     }
 
@@ -82,8 +75,7 @@ public class GraphUtilsTest {
         final Map m = new LinkedHashMap();
         m.put("A", asMutableList(new String[]{"A"}));
         final List s = GraphUtils.topologicalSort(m);
-        assertEquals(1, s.size());
-        assertEquals("A", s.get(0));
+        assertThat(s).isNotNull().isNotEmpty().hasSize(1).containsExactly("A");
     }
 
     private List asMutableList(final Object[] a) {

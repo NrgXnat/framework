@@ -10,6 +10,7 @@
 package org.nrg.framework.datacache.impl.hibernate;
 
 import com.fasterxml.jackson.databind.JsonSerializer;
+import lombok.extern.slf4j.Slf4j;
 import org.nrg.framework.datacache.DataCacheItem;
 import org.nrg.framework.datacache.DataCacheService;
 import org.nrg.framework.datacache.SerializerRegistry;
@@ -17,8 +18,6 @@ import org.nrg.framework.exceptions.NrgServiceError;
 import org.nrg.framework.exceptions.NrgServiceRuntimeException;
 import org.nrg.framework.orm.hibernate.AbstractHibernateEntityService;
 import org.nrg.framework.services.SerializerService;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,6 +26,7 @@ import java.io.IOException;
 import java.io.Serializable;
 
 @Service
+@Slf4j
 public class HibernateDataCacheService extends AbstractHibernateEntityService<DataCacheItem, DataCacheItemDAO> implements DataCacheService {
     @Autowired
     public void setSerializerRegistry(final SerializerRegistry serializers) {
@@ -41,25 +41,19 @@ public class HibernateDataCacheService extends AbstractHibernateEntityService<Da
     @Override
     @Transactional
     public <T extends Serializable> long put(final String key, final T value) {
-        if (_log.isDebugEnabled()) {
-            _log.debug("Putting an entry for the key " + key + ": " + value.getClass());
-        }
+        log.debug("Putting an entry for the key {}: {}", key, value.getClass());
         DataCacheItem item = getDao().getByKey(key);
         if (item != null) {
             if (!item.getType().equals(value.getClass().getName())) {
                 // TODO: I don't know if this is the right thing to do here. Need to manage new inserts vs updates.
                 throw new NrgServiceRuntimeException(NrgServiceError.AlreadyInitialized, "The " + key + " cache item has already been initialized with a different data type.");
             }
-            if (_log.isDebugEnabled()) {
-                _log.debug("Updating the value for entry " + key);
-            }
+            log.debug("Updating the value for entry {}", key);
             item.setValue(serialize(value));
             getDao().update(item);
         } else {
             item = newEntity(key, serialize(value), value.getClass().getName());
-            if (_log.isDebugEnabled()) {
-                _log.debug("Creating new entry for key " + key);
-            }
+            log.debug("Creating new entry for key {}", key);
         }
         return item.getId();
     }
@@ -116,8 +110,6 @@ public class HibernateDataCacheService extends AbstractHibernateEntityService<Da
             throw new NrgServiceRuntimeException(e);
         }
     }
-
-    private static final Logger _log = LoggerFactory.getLogger(HibernateDataCacheService.class);
 
     private SerializerRegistry _serializers;
     private SerializerService  _serializerService;

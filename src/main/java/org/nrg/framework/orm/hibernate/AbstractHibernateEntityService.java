@@ -12,6 +12,7 @@ package org.nrg.framework.orm.hibernate;
 import com.google.common.collect.ImmutableMap;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.ArrayUtils;
+import org.hibernate.SessionFactory;
 import org.nrg.framework.ajax.hibernate.HibernatePaginatedRequest;
 import org.nrg.framework.exceptions.NotFoundException;
 import org.nrg.framework.exceptions.NrgServiceError;
@@ -36,10 +37,16 @@ import java.util.stream.Collectors;
 
 @Slf4j
 public abstract class AbstractHibernateEntityService<E extends BaseHibernateEntity, DAO extends BaseHibernateDAO<E>> extends AbstractParameterizedWorker<E> implements BaseHibernateService<E>, ApplicationContextAware, InitializingBean {
-    @Autowired
     protected AbstractHibernateEntityService() {
         super();
         _isAuditable = HibernateUtils.isAuditable(getParameterizedType());
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    public QueryBuilder<E> newQueryBuilder() {
+        return new QueryBuilder<>(_sessionFactory.createEntityManager(), getParameterizedType());
     }
 
     /**
@@ -97,7 +104,7 @@ public abstract class AbstractHibernateEntityService<E extends BaseHibernateEnti
      * Creates a new entity similar to the {@link #newEntity(Object...)} method, then adds the submitted
      * entity object to the system. This will always create an entirely new entity, but if data validation
      * constraints are violated for the particular table or schema, an exception will be thrown.
-     *
+     * <p>
      * This method is a convenience method that combines the functions of the {@link #newEntity(Object...)} and
      * {@link #create(BaseHibernateEntity)} methods.
      *
@@ -352,7 +359,7 @@ public abstract class AbstractHibernateEntityService<E extends BaseHibernateEnti
      * always returns <b>null</b>, i.e. entities are always considered to be in a valid state. Overriding
      * implementations should return a non-null string message for entities that are in an invalid state, but otherwise
      * return null.
-     *
+     * <p>
      * Note, though, that Hibernate will automatically validate entities that are annotated with validation criteria if
      * it finds a validation provider on the classpath (it is in XNAT builder, so all XNAT entities will be validated on
      * save). Given that, there may not be much need for this method, but we'll leave it here for now. Someday there may
@@ -407,6 +414,12 @@ public abstract class AbstractHibernateEntityService<E extends BaseHibernateEnti
     }
 
     @Autowired
+    public void setSessionFactory(final SessionFactory sessionFactory) {
+        _sessionFactory = sessionFactory;
+    }
+
+    @Autowired
+    @SuppressWarnings("SpringJavaInjectionPointsAutowiringInspection")
     public void setDao(@Nonnull final DAO dao) throws BeansException {
         _dao = dao;
     }
@@ -470,7 +483,7 @@ public abstract class AbstractHibernateEntityService<E extends BaseHibernateEnti
      *
      * @return The parameterized list.
      */
-    @SuppressWarnings({"unchecked", "rawtypes"})
+    @SuppressWarnings({"unchecked", "rawtypes", "unused"})
     protected List<E> checked(final List list) {
         return (List<E>) list;
     }
@@ -524,6 +537,7 @@ public abstract class AbstractHibernateEntityService<E extends BaseHibernateEnti
 
     private final boolean _isAuditable;
 
+    private SessionFactory     _sessionFactory;
     private DAO                _dao;
     private ApplicationContext _context;
 }

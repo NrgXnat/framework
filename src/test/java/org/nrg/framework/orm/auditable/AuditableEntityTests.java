@@ -10,13 +10,13 @@
 package org.nrg.framework.orm.auditable;
 
 import org.hibernate.exception.ConstraintViolationException;
-import org.junit.Before;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.nrg.framework.orm.utils.TestDBUtils;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ContextConfiguration;
-import org.springframework.test.context.junit4.SpringJUnit4ClassRunner;
+import org.springframework.test.context.junit.jupiter.SpringExtension;
 
 import javax.inject.Inject;
 import javax.sql.DataSource;
@@ -26,7 +26,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import static org.junit.Assert.*;
+import static org.assertj.core.api.AssertionsForInterfaceTypes.assertThat;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
  * Tests handling of auditable classes, checking for persistence of "deleted" classes, handling
@@ -35,68 +36,73 @@ import static org.junit.Assert.*;
  * @author Rick Herrick
  */
 
-@RunWith(SpringJUnit4ClassRunner.class)
+@ExtendWith(SpringExtension.class)
 @ContextConfiguration(classes = AuditableEntityTestsConfiguration.class)
 public class AuditableEntityTests {
 
     public static final String FIELD_1 = "Field 1";
-    public static final int FIELD_2 = 321;
-    public static final Date FIELD_3 = new Date();
+    public static final int    FIELD_2 = 321;
+    public static final Date   FIELD_3 = new Date();
 
-    @Before
+    @BeforeEach
     public void clearEntities() throws SQLException {
         _dbUtils.cleanDb("XHBM_AUDITABLE_ENTITY");
     }
 
     @Test
     public void testBasicOperations() {
-        AuditableEntity created = _service.newEntity();
+        final AuditableEntity created = _service.newEntity();
         created.setField1(FIELD_1);
         created.setField2(FIELD_2);
         created.setField3(FIELD_3);
         _service.create(created);
 
-        List<AuditableEntity> items = _service.getAll();
-        assertNotNull(items);
-        assertEquals(1, items.size());
-        AuditableEntity retrieved = items.get(0);
-        assertEquals(FIELD_1, retrieved.getField1());
-        assertEquals(FIELD_2, retrieved.getField2());
-        assertEquals(FIELD_3, retrieved.getField3());
+        final List<AuditableEntity> items1 = _service.getAll();
+        assertThat(items1).isNotNull()
+                          .isNotEmpty()
+                          .hasSize(1);
+
+        final AuditableEntity retrieved = items1.get(0);
+        assertThat(retrieved).isNotNull()
+                             .hasFieldOrPropertyWithValue("field1", FIELD_1)
+                             .hasFieldOrPropertyWithValue("field2", FIELD_2)
+                             .hasFieldOrPropertyWithValue("field3", FIELD_3);
 
         _service.delete(retrieved);
-        items = _service.getAll();
-        assertNotNull(items);
-        assertEquals(0, items.size());
+        final List<AuditableEntity> items2 = _service.getAll();
+        assertThat(items2).isNotNull().isEmpty();
     }
 
-    @Test(expected = ConstraintViolationException.class)
+    @Test
     public void testUniqueConstraints() {
-        AuditableEntity created1 = _service.newEntity();
-        created1.setField1(FIELD_1);
-        created1.setField2(FIELD_2);
-        created1.setField3(FIELD_3);
-        _service.create(created1);
-        AuditableEntity created2 = _service.newEntity();
-        created2.setField1(FIELD_1);
-        created2.setField2(FIELD_2);
-        created2.setField3(FIELD_3);
-        _service.create(created2);
+        assertThrows(ConstraintViolationException.class, () -> {
+            AuditableEntity created1 = _service.newEntity();
+            created1.setField1(FIELD_1);
+            created1.setField2(FIELD_2);
+            created1.setField3(FIELD_3);
+            _service.create(created1);
+
+            AuditableEntity created2 = _service.newEntity();
+            created2.setField1(FIELD_1);
+            created2.setField2(FIELD_2);
+            created2.setField3(FIELD_3);
+            _service.create(created2);
+        });
     }
 
     @SuppressWarnings({"SqlDialectInspection", "SqlNoDataSourceInspection"})
     @Test
     public void testAuditableUniqueConstraints() {
         final JdbcTemplate template = new JdbcTemplate(_dataSource);
-        AuditableEntity created1 = _service.create(FIELD_1, FIELD_2, FIELD_3);
-        final long id1 = created1.getId();
+        AuditableEntity    created1 = _service.create(FIELD_1, FIELD_2, FIELD_3);
+        final long         id1      = created1.getId();
         displayResults(template.queryForMap("SELECT ID, FIELD1, FIELD2, FIELD3, ENABLED, DISABLED FROM XHBM_AUDITABLE_ENTITY"));
         _service.delete(created1);
         displayResults(created1);
         displayResults(template.queryForMap("SELECT ID, FIELD1, FIELD2, FIELD3, ENABLED, DISABLED FROM XHBM_AUDITABLE_ENTITY"));
         AuditableEntity created2 = _service.create(FIELD_1, FIELD_2, FIELD_3);
-        final long id2 = created2.getId();
-        assertNotEquals(id1, id2);
+        final long      id2      = created2.getId();
+        assertThat(id1).isNotEqualTo(id2);
     }
 
     private void displayResults(final Map<String, Object> results) {
@@ -117,9 +123,9 @@ public class AuditableEntityTests {
     }
 
     @Inject
-    private TestDBUtils _dbUtils;
+    private TestDBUtils            _dbUtils;
     @Inject
     private AuditableEntityService _service;
     @Inject
-    private DataSource _dataSource;
+    private DataSource             _dataSource;
 }

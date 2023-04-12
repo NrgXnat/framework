@@ -10,20 +10,19 @@
 package org.nrg.framework.orm.pacs;
 
 import com.google.common.collect.ImmutableMap;
-import org.junit.Test;
-import org.junit.runner.RunWith;
-import org.nrg.framework.orm.utils.TestDBUtils;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.test.context.ContextConfiguration;
-import org.springframework.test.context.junit4.SpringJUnit4ClassRunner;
+import org.springframework.test.context.junit.jupiter.SpringExtension;
 import org.springframework.transaction.annotation.Transactional;
 
 import javax.inject.Inject;
 import javax.validation.ConstraintViolationException;
 
-import static junit.framework.TestCase.assertTrue;
-import static org.junit.Assert.*;
+import static org.assertj.core.api.AssertionsForInterfaceTypes.assertThat;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
-@RunWith(SpringJUnit4ClassRunner.class)
+@ExtendWith(SpringExtension.class)
 @ContextConfiguration(classes = PacsEntityServiceTestConfiguration.class)
 @Transactional
 public class PacsEntityServiceTest {
@@ -33,42 +32,43 @@ public class PacsEntityServiceTest {
     public static final int    QUERY_RETRIEVE_PORT = 11112;
     public static final String DICOM_ORM_STRATEGY  = "dicomOrmStrategy";
 
-    @Test(expected = ConstraintViolationException.class)
+    @Test
     public void testNullPacs() {
-        final Pacs entity = pacsEntityService.newEntity();
-        entity.setAeTitle("testNullPacs");
-        pacsEntityService.create(entity);
+        assertThrows(ConstraintViolationException.class, () -> {
+            final Pacs entity = pacsEntityService.newEntity();
+            entity.setAeTitle("testNullPacs");
+            pacsEntityService.create(entity);
+        });
     }
 
     @Test
     public void testAllServiceMethods() {
-        assertEquals(0, pacsEntityService.getAll().size());
+        assertThat(pacsEntityService.getAll()).isNotNull().isEmpty();
 
         final Pacs pacs1 = buildTestPacs();
         pacsEntityService.create(pacs1);
-        assertEquals(1, pacsEntityService.getAll().size());
+        assertThat(pacsEntityService.getAll()).isNotNull().hasSize(1);
 
         final Pacs pacs2 = pacsEntityService.findByAeTitle("TIP-DEV-PACS");
-        assertNotNull(pacs2);
-        assertEquals("TIP-DEV-PACS", pacs2.getAeTitle());
+        assertThat(pacs2).isNotNull().hasFieldOrPropertyWithValue("aeTitle", "TIP-DEV-PACS");
         pacs2.setAeTitle("FOO");
         pacsEntityService.update(pacs2);
 
         final Pacs pacs3 = pacsEntityService.retrieve(pacs2.getId());
-        assertEquals("FOO", pacs3.getAeTitle());
+        assertThat(pacs3).isNotNull().hasFieldOrPropertyWithValue("aeTitle", "FOO");
         pacsEntityService.delete(pacs3);
-        assertEquals(0, pacsEntityService.getAll().size());
+        assertThat(pacsEntityService.getAll()).isNotNull().isEmpty();
     }
 
     @Test
     public void testQueries() {
         final Pacs pacs1 = buildTestPacs();
         pacsEntityService.create(pacs1);
-        assertEquals(1, pacsEntityService.getAll().size());
+        assertThat(pacsEntityService.getAll()).isNotNull().hasSize(1);
 
-        assertTrue(pacsEntityService.exists("host", HOST));
-        assertTrue(pacsEntityService.exists(ImmutableMap.<String, Object>of("aeTitle", AE_TITLE, "host", HOST, "storagePort", STORAGE_PORT)));
-        assertFalse(pacsEntityService.exists(ImmutableMap.<String, Object>of("aeTitle", "garbage", "host", HOST, "storagePort", STORAGE_PORT)));
+        assertThat(pacsEntityService.exists("host", HOST)).isTrue();
+        assertThat(pacsEntityService.exists(ImmutableMap.of("aeTitle", AE_TITLE, "host", HOST, "storagePort", STORAGE_PORT))).isTrue();
+        assertThat(pacsEntityService.exists(ImmutableMap.of("aeTitle", "garbage", "host", HOST, "storagePort", STORAGE_PORT))).isFalse();
     }
 
     private Pacs buildTestPacs() {

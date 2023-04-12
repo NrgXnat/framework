@@ -9,7 +9,6 @@
 
 package org.nrg.framework.processors;
 
-import com.google.common.base.Joiner;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.kohsuke.MetaInfServices;
@@ -65,7 +64,7 @@ public class XnatPluginAnnotationProcessor extends NrgAbstractAnnotationProcesso
         properties.put(PLUGIN_BEAN_NAME, beanName);
         final List<String> entityPackages = Arrays.asList(plugin.entityPackages());
         if (entityPackages.size() > 0) {
-            properties.put(PLUGIN_ENTITY_PACKAGES, Joiner.on(", ").join(entityPackages));
+            properties.put(PLUGIN_ENTITY_PACKAGES, String.join(", ", entityPackages));
         }
 
         if (StringUtils.isNotBlank(plugin.logConfigurationFile())) {
@@ -81,12 +80,12 @@ public class XnatPluginAnnotationProcessor extends NrgAbstractAnnotationProcesso
 
         final List<String> openUrls = Arrays.asList(plugin.openUrls());
         if (!openUrls.isEmpty()) {
-            properties.put(PLUGIN_OPEN_URLS, Joiner.on(", ").join(openUrls));
+            properties.put(PLUGIN_OPEN_URLS, String.join(", ", openUrls));
         }
 
         final List<String> adminUrls = Arrays.asList(plugin.adminUrls());
         if (!adminUrls.isEmpty()) {
-            properties.put(PLUGIN_ADMIN_URLS, Joiner.on(", ").join(adminUrls));
+            properties.put(PLUGIN_ADMIN_URLS, String.join(", ", adminUrls));
         }
 
         for (final XnatDataModel dataModel : plugin.dataModels()) {

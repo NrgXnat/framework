@@ -24,7 +24,7 @@ public abstract class PaginatedRequest {
     protected String id;
 
     @JsonProperty(value = "sort_col")
-    protected String sortColumn;
+    protected volatile String sortColumn;
 
     @JsonProperty(value = "sort_dir", defaultValue = "desc")
     @Builder.Default
@@ -79,9 +79,9 @@ public abstract class PaginatedRequest {
         DESC("desc"),
         ASC("asc");
 
-        String direction;
+        private final String direction;
 
-        SortDir(String direction) {
+        SortDir(final String direction) {
             this.direction = direction;
         }
 

@@ -9,12 +9,11 @@
 
 package org.nrg.framework.io;
 
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 import java.io.File;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
+import static org.assertj.core.api.AssertionsForClassTypes.assertThat;
 
 /**
  * @author Kevin A. Archie &lt;karchie@wustl.edu&gt;
@@ -26,11 +25,9 @@ public class RenameFileMapperTest {
     @Test
     public void testMap() {
         final File fooBarFile = new RenameFileMapper("{0}").apply(new File("foo/bar"));
-        assertNotNull(fooBarFile);
-        assertEquals("foo" + File.separator + "bar", fooBarFile.getPath());
+        assertThat(fooBarFile).isNotNull().hasParent("foo").hasName("bar");
 
         final File bazYakFile = new RenameFileMapper("a{0}b").apply(new File("baz/yak.bar"));
-        assertNotNull(bazYakFile);
-        assertEquals("baz" + File.separator + "ayak.barb", bazYakFile.getPath());
+        assertThat(bazYakFile).isNotNull().hasParent("baz").hasName("ayak.barb");
     }
 }

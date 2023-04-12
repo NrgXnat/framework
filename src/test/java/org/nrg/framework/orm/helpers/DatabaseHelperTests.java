@@ -5,16 +5,16 @@ import static org.nrg.framework.orm.DatabaseHelper.getFunctionParameterSource;
 
 import lombok.Getter;
 import lombok.Setter;
-import org.junit.Ignore;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.Disabled;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.nrg.framework.orm.DatabaseHelper;
 import org.nrg.framework.test.OrmTestConfiguration;
 import org.nrg.framework.utilities.BasicXnatResourceLocator;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.annotation.Rollback;
 import org.springframework.test.context.ContextConfiguration;
-import org.springframework.test.context.junit4.SpringJUnit4ClassRunner;
+import org.springframework.test.context.junit.jupiter.SpringExtension;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.io.IOException;
@@ -22,9 +22,8 @@ import java.sql.SQLException;
 import java.util.List;
 import java.util.Map;
 
-@RunWith(SpringJUnit4ClassRunner.class)
+@ExtendWith(SpringExtension.class)
 @ContextConfiguration(classes = OrmTestConfiguration.class)
-// @ContextConfiguration(classes = DatabaseHelperTestsConfiguration.class)
 @Transactional(transactionManager = "transactionManager")
 @Rollback
 public class DatabaseHelperTests {
@@ -39,7 +38,7 @@ public class DatabaseHelperTests {
     }
 
     @Test
-    @Ignore
+    @Disabled
     // This test works in IntelliJ but fails when run from Maven for some reason.
     public void testCallDatabaseFunctions() throws IOException {
         assertThat(_helper).isNotNull();
@@ -55,7 +54,7 @@ public class DatabaseHelperTests {
     }
 
     @Test
-    @Ignore("Requires PostgreSQL and a function named foo_bar")
+    @Disabled("Requires PostgreSQL and a function named foo_bar")
     public void testFunctionExistsMethod() throws SQLException {
         assertThat(_helper).isNotNull();
         final boolean fooBarExists = _helper.functionExists("foo_bar");

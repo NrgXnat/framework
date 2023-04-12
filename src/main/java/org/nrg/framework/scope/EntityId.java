@@ -9,29 +9,35 @@
 
 package org.nrg.framework.scope;
 
+import lombok.extern.slf4j.Slf4j;
 import org.nrg.framework.constants.Scope;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.io.Serializable;
+import java.util.Objects;
 
 /**
  * Provides properties that can be used to uniquely identify an object in the system. The meaning of the entity ID
  * attribute is dependent on the definition of the entity scope. That is, the entity ID identifies an object uniquely
  * within the defined scope.
  */
+@Slf4j
 public class EntityId implements Serializable {
+    public static final EntityId Default = new EntityId();
+
+    private final Scope  _scope;
+    private final String _entityId;
+
     public EntityId() {
-        _log.debug("Creating default entity ID");
-        _scope = Scope.getDefaultScope();
+        log.debug("Creating default entity ID");
+        _scope    = Scope.getDefaultScope();
         _entityId = "";
     }
 
     public EntityId(final Scope scope, final String entityId) {
-        if (_log.isDebugEnabled()) {
-            _log.debug("Creating entity ID with scope " + scope.toString() + " and ID " + entityId);
+        if (log.isDebugEnabled()) {
+            log.debug("Creating entity ID with scope {} and ID {}", scope.toString(), entityId);
         }
-        _scope = scope;
+        _scope    = scope;
         _entityId = entityId;
     }
 
@@ -53,9 +59,7 @@ public class EntityId implements Serializable {
         }
 
         final EntityId entityId = (EntityId) o;
-
-        return !(_entityId != null ? !_entityId.equals(entityId._entityId) : entityId._entityId != null) && _scope == entityId._scope;
-
+        return Objects.equals(_entityId, entityId._entityId) && _scope == entityId._scope;
     }
 
     @Override
@@ -73,10 +77,4 @@ public class EntityId implements Serializable {
     public static String toString(final Scope scope, final String entityId) {
         return "Entity ID: " + scope.toString() + "[" + entityId + "]";
     }
-
-    private static final Logger _log = LoggerFactory.getLogger(EntityId.class);
-
-    public static final EntityId Default = new EntityId();
-    private final Scope _scope;
-    private final String _entityId;
 }

@@ -9,9 +9,9 @@
 
 package org.nrg.framework.utilities;
 
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Test;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.nrg.framework.configuration.ConfigPaths;
 
 import java.io.File;
@@ -23,10 +23,11 @@ import java.nio.file.Paths;
 import java.util.Date;
 import java.util.List;
 
-import static org.junit.Assert.assertTrue;
+import static org.assertj.core.api.AssertionsForInterfaceTypes.assertThat;
 
+@SuppressWarnings("ResultOfMethodCallIgnored")
 public class ConfigPathsTest {
-    @Before
+    @BeforeEach
     public void setUpPropertiesFiles() throws IOException {
         _root = Paths.get(System.getProperty("java.io.tmpdir"), getClass().getSimpleName() + "-" + (new Date().getTime())).toFile();
         _root.mkdirs();
@@ -50,7 +51,7 @@ public class ConfigPathsTest {
         }
     }
 
-    @After
+    @AfterEach
     public void cleanUpPropertiesFiles() {
         _first.delete();
         _first.getParentFile().delete();
@@ -65,8 +66,10 @@ public class ConfigPathsTest {
         configPaths.add(Paths.get(_root.getAbsolutePath(), "first"));
         configPaths.add(Paths.get(_root.getAbsolutePath(), "second"));
         final List<File> paths = configPaths.findFiles("first.properties", "second.properties");
-        assertTrue(paths.contains(_first));
-        assertTrue(paths.contains(_second));
+        assertThat(paths).isNotNull()
+                         .isNotEmpty()
+                         .hasSize(2)
+                         .containsExactlyInAnyOrder(_first, _second);
     }
 
     private File _root;

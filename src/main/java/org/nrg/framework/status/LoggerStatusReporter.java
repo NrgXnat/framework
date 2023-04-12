@@ -13,9 +13,11 @@ package org.nrg.framework.status;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+@SuppressWarnings("unused")
 public final class LoggerStatusReporter implements StatusListenerI {
-    private final Logger        logger;
-    private       StatusMessage lastMessage;
+    private final Logger logger;
+
+    private StatusMessage lastMessage;
 
     public LoggerStatusReporter(final Logger logger) {
         this.logger = logger;
@@ -25,9 +27,10 @@ public final class LoggerStatusReporter implements StatusListenerI {
         this(LoggerFactory.getLogger(source));
     }
 
-    /* (non-Javadoc)
-     * @see org.nrg.StatusListener#notify(org.nrg.StatusMessage)
+    /**
+     * {@inheritDoc}
      */
+    @Override
     public void notify(final StatusMessage message) {
         this.lastMessage = message;
         switch (message.getStatus()) {

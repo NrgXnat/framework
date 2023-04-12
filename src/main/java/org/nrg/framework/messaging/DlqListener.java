@@ -9,17 +9,15 @@
 
 package org.nrg.framework.messaging;
 
-import com.google.common.base.Optional;
-import com.google.common.base.Predicate;
-import com.google.common.collect.Iterables;
-import com.google.common.collect.Lists;
-import com.google.common.collect.Maps;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -27,7 +25,6 @@ import org.springframework.jms.annotation.JmsListener;
 import org.springframework.stereotype.Component;
 
 // TODO: This is to keep the code compatible with Java 7. Remove and convert when migrating to post-Java 7.
-@SuppressWarnings({"Convert2Lambda", "Guava", "StaticPseudoFunctionalStyleMethod"})
 @Component
 @Slf4j
 public class DlqListener {
@@ -35,19 +32,14 @@ public class DlqListener {
     public DlqListener(final List<? extends JmsRequestListener<?>> listeners) {
         for (final JmsRequestListener<?> listener : listeners) {
             final Class<?> listenerClass = listener.getClass();
-            final List<Method> methods = Lists.newArrayList(Iterables.filter(Arrays.asList(listenerClass.getDeclaredMethods()), new Predicate<Method>() {
-                @Override
-                public boolean apply(final Method method) {
-                    return method.getAnnotation(JmsListener.class) != null;
-                }
-            }));
+            final List<Method> methods = Arrays.stream(listenerClass.getDeclaredMethods())
+                                               .filter(method -> method.getAnnotation(JmsListener.class) != null)
+                                               .collect(Collectors.toList());
             final String listenerClassName = listenerClass.getName();
             if (methods.isEmpty()) {
                 log.warn("Found the class {} annotated with @JmsRequestListener but it doesn't have a method annotated with @JmsListener. Ignoring.", listenerClassName);
             } else {
-                for (final Method method : methods) {
-                    addMessageListenerMapping(method);
-                }
+                methods.forEach(this::addMessageListenerMapping);
             }
         }
     }
@@ -80,21 +72,12 @@ public class DlqListener {
             return;
         }
 
-        final Map<Class<?>, ListenerMethod> matches = Maps.filterKeys(_mapping, new Predicate<Class<?>>() {
-            @Override
-            public boolean apply(final Class<?> key) {
-                // Check to see if the dead-letter request is of the same class or a subclass of the request type.
-                return key.isAssignableFrom(objectClass);
-            }
-        });
+        final Map<Class<?>, ListenerMethod> matches = _mapping.keySet().stream().filter(key -> key.isAssignableFrom(objectClass)).collect(Collectors.toMap(Function.identity(), _mapping::get));
         if (matches.isEmpty()) {
             log.error("Received dead letter of unknown type, ignoring: {}", objectClass);
             return;
         }
-
-        for (final Class<?> key : matches.keySet()) {
-            matches.get(key).callListenerMethod(object);
-        }
+        matches.values().forEach(value -> value.callListenerMethod(object));
     }
 
     public void addMessageListenerMapping(final Method method) {
@@ -127,23 +110,16 @@ public class DlqListener {
                 throw new RuntimeException("Poorly formed listener specifier " + classAndMethod + ": could not find the specified class " + className + ".");
             }
             final String methodName = StringUtils.substringAfterLast(classAndMethod, ".");
-            final Optional<Method> listenerMethod = Iterables.tryFind(Arrays.asList(_listenerClass.getDeclaredMethods()), new Predicate<Method>() {
-                @Override
-                public boolean apply(final Method method) {
-                    return StringUtils.equals(methodName, method.getName()) && method.getParameterCount() == 1 && method.getAnnotation(JmsListener.class) != null;
-                }
-            });
-            if (!listenerMethod.isPresent()) {
-                throw new RuntimeException("Poorly formed listener specifier " + classAndMethod + ": could not find a method named " + methodName + "() with one parameter and the @JmsListener annotation on the specified class " + className + ".");
-            }
-            _listenerMethod = listenerMethod.get();
+            _listenerMethod = Arrays.stream(_listenerClass.getDeclaredMethods())
+                                    .filter(method -> StringUtils.equals(methodName, method.getName()) && method.getParameterCount() == 1 && method.getAnnotation(JmsListener.class) != null)
+                                    .findFirst().orElseThrow(() -> new RuntimeException("Poorly formed listener specifier " + classAndMethod + ": could not find a method named " + methodName + "() with one parameter and the @JmsListener annotation on the specified class " + className + "."));
             if (!_listenerMethod.getParameters()[0].getClass().equals(requestType)) {
                 throw new RuntimeException("Poorly formed listener specifier " + classAndMethod + ": the parameter for the method " + methodName + "() on the specified class " + className + " is not of the specified request type " + requestType.getName() + ".");
             }
         }
 
         public ListenerMethod(final Method listenerMethod) {
-            _listenerClass = listenerMethod.getDeclaringClass();
+            _listenerClass  = listenerMethod.getDeclaringClass();
             _listenerMethod = listenerMethod;
         }
 

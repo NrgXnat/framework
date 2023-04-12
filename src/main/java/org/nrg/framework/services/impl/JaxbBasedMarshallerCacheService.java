@@ -9,11 +9,6 @@
 
 package org.nrg.framework.services.impl;
 
-import com.google.common.base.Function;
-import com.google.common.base.Optional;
-import com.google.common.base.Predicate;
-import com.google.common.base.Predicates;
-import com.google.common.collect.Iterables;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.nrg.framework.services.MarshallerCacheService;
@@ -23,14 +18,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.oxm.*;
 import org.springframework.stereotype.Service;
-import org.springframework.util.ClassUtils;
-import org.springframework.util.SystemPropertyUtils;
 import org.springframework.util.xml.StaxUtils;
 import org.w3c.dom.Document;
 import org.w3c.dom.Node;
 import org.xml.sax.SAXException;
 
-import javax.annotation.Nullable;
 import javax.xml.bind.Marshaller;
 import javax.xml.bind.*;
 import javax.xml.bind.annotation.XmlRootElement;
@@ -49,7 +41,7 @@ import java.util.*;
 public final class JaxbBasedMarshallerCacheService implements MarshallerCacheService {
     @Autowired
     public JaxbBasedMarshallerCacheService(final SerializerService serializer) throws ParserConfigurationException {
-        _serializer = serializer;
+        _serializer      = serializer;
         _documentBuilder = _serializer.getDocumentBuilder();
     }
 
@@ -83,7 +75,7 @@ public final class JaxbBasedMarshallerCacheService implements MarshallerCacheSer
      * @param clazz The class to test for marshalling support.
      *
      * @return <b>true</b> if the class is supported for marshalling,
-     *         <b>false</b> if not.
+     * <b>false</b> if not.
      */
     @Override
     public boolean supports(Class<?> clazz) {
@@ -155,7 +147,7 @@ public final class JaxbBasedMarshallerCacheService implements MarshallerCacheSer
                 try (final InputStream stream = source instanceof StreamSource ? ((StreamSource) source).getInputStream() : new ByteArrayInputStream(StaxUtils.getXMLStreamReader(source).getText().getBytes())) {
                     final Document document = _serializer.parse(stream);
                     xmlElementName = document.getDocumentElement().getNodeName();
-                    xmlSource = getStringFromDocument(document);
+                    xmlSource      = getStringFromDocument(document);
                 }
             } else if (source instanceof DOMSource) {
                 final Node     node     = ((DOMSource) source).getNode();
@@ -163,7 +155,7 @@ public final class JaxbBasedMarshallerCacheService implements MarshallerCacheSer
                 document.adoptNode(node);
                 document.appendChild(node);
                 xmlElementName = document.getDocumentElement().getNodeName();
-                xmlSource = getStringFromDocument(document);
+                xmlSource      = getStringFromDocument(document);
             } else {
                 log.warn("A transform source of unknown type \"{}\" was submitted, should use StreamSource, StaxSource, or DOMSource types.", source.getClass().getName());
                 return null;
@@ -302,51 +294,23 @@ public final class JaxbBasedMarshallerCacheService implements MarshallerCacheSer
      * @return the class
      */
     private Class<?> findClassForElement(final String xmlElementName) {
-        final Iterator<Class<?>> found = Iterables.filter(Iterables.transform(_packages, new Function<String, Class<?>>() {
-            @Nullable
-            @Override
-            public Class<?> apply(@Nullable final String packageName) {
-                return findClassForElementInPackage(xmlElementName, packageName);
-            }
-        }), Predicates.notNull()).iterator();
-        return found.hasNext() ? found.next() : null;
+        return _packages.stream()
+                        .map(packageName -> findClassForElementInPackage(xmlElementName, packageName))
+                        .filter(Objects::nonNull)
+                        .findFirst()
+                        .orElse(null);
     }
 
     private Class<?> findClassForElementInPackage(final String xmlElementName, final String packageName) {
         try {
-            final Optional<Class<?>> found = Iterables.tryFind(Reflection.getClassesForPackage(packageName), new Predicate<Class<?>>() {
-                @Override
-                public boolean apply(final Class<?> clazz) {
-                    return clazz.isAnnotationPresent(XmlRootElement.class) && StringUtils.equals(xmlElementName, resolve(clazz));
-                }
-
-                private String resolve(final Class<?> clazz) {
-                    final String name = clazz.getAnnotation(XmlRootElement.class).name();
-                    return StringUtils.equals(name, "##default") ? StringUtils.uncapitalize(clazz.getSimpleName()) : name;
-                }
-            });
-            return found.orNull();
+            return Reflection.getClassesForPackage(packageName)
+                             .stream()
+                             .filter(clazz -> clazz.isAnnotationPresent(XmlRootElement.class) && StringUtils.equals(xmlElementName, resolve(clazz)))
+                             .findFirst()
+                    .orElse(null);
         } catch (Exception exception) {
             throw new RuntimeException(exception);
         }
-    }
-
-    /**
-     * <b>Note:</b> Taken from ClassPathScanningCandidateComponentProvider.
-     * Resolve the specified base package into a pattern specification for the
-     * package search path.
-     * <p>
-     * The default implementation resolves placeholders against system
-     * properties, and converts a "."-based package path to a "/"-based resource
-     * path.
-     *
-     * @param basePackage the base package as specified by the user
-     *
-     * @return the pattern specification to be used for package searching
-     */
-    @SuppressWarnings("unused")
-    protected String resolveBasePackage(String basePackage) {
-        return ClassUtils.convertClassNameToResourcePath(SystemPropertyUtils.resolvePlaceholders(basePackage));
     }
 
     /**
@@ -437,6 +401,11 @@ public final class JaxbBasedMarshallerCacheService implements MarshallerCacheSer
 
     private Document getDocument() {
         return _documentBuilder.newDocument();
+    }
+
+    private static String resolve(final Class<?> clazz) {
+        final String name = clazz.getAnnotation(XmlRootElement.class).name();
+        return StringUtils.equals(name, "##default") ? StringUtils.uncapitalize(clazz.getSimpleName()) : name;
     }
 
     private static final Map<ContextDescriptor, JAXBContext> cache        = new HashMap<>();

@@ -1,18 +1,16 @@
 package org.nrg.framework.beans;
 
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.ContextConfiguration;
-import org.springframework.test.context.junit4.SpringJUnit4ClassRunner;
+import org.springframework.test.context.junit.jupiter.SpringExtension;
 
 import java.util.List;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertTrue;
+import static org.assertj.core.api.AssertionsForInterfaceTypes.assertThat;
 
-@RunWith(SpringJUnit4ClassRunner.class)
+@ExtendWith(SpringExtension.class)
 @ContextConfiguration(classes = TestConfigurableBeanConfiguration.class)
 public class TestConfigurableBeanConfigs {
     @Autowired
@@ -27,15 +25,11 @@ public class TestConfigurableBeanConfigs {
 
     @Test
     public void testConfigurableBeanManager() {
-        assertNotNull(_beanManager);
+        assertThat(_beanManager).isNotNull();
         final List<ConfigurableBean> beans = _beanManager.getBeans();
-        assertNotNull(beans);
-        assertEquals(6, beans.size());
-        assertTrue(beans.contains(BEAN1_INSTANCE1));
-        assertTrue(beans.contains(BEAN1_INSTANCE2));
-        assertTrue(beans.contains(BEAN1_INSTANCE3));
-        assertTrue(beans.contains(BEAN2_INSTANCE1));
-        assertTrue(beans.contains(BEAN2_INSTANCE2));
-        assertTrue(beans.contains(BEAN2_INSTANCE3));
+        assertThat(beans).isNotNull()
+                         .isNotEmpty()
+                         .hasSize(6)
+                         .containsExactlyInAnyOrder(BEAN1_INSTANCE1, BEAN1_INSTANCE2, BEAN1_INSTANCE3, BEAN2_INSTANCE1, BEAN2_INSTANCE2, BEAN2_INSTANCE3);
     }
 }

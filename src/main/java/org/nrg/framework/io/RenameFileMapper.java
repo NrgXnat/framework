@@ -10,8 +10,7 @@ package org.nrg.framework.io;
 
 import java.io.File;
 import java.text.MessageFormat;
-
-import com.google.common.base.Function;
+import java.util.function.Function;
 
 /**
  * @author Kevin A. Archie &lt;karchie@wustl.edu&gt;

@@ -9,11 +9,10 @@
 
 package org.nrg.framework.pinto;
 
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.text.WordUtils;
 import org.nrg.framework.utilities.Reflection;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.io.File;
 import java.io.PrintStream;
@@ -25,6 +24,8 @@ import java.net.URISyntaxException;
 import java.nio.CharBuffer;
 import java.util.*;
 
+@SuppressWarnings("unused")
+@Slf4j
 public abstract class AbstractPintoBean {
 
     /**
@@ -52,7 +53,7 @@ public abstract class AbstractPintoBean {
         assert parent != null : "You must specify the parent for your pinto bean.";
 
         _arguments = Arrays.asList(arguments);
-        _parent = parent;
+        _parent    = parent;
 
         try {
             scan();
@@ -168,7 +169,7 @@ public abstract class AbstractPintoBean {
 
     /**
      * Indicates whether application execution should continue based on submitted parameters. Common reasons for not
-     * continuing include specifying help or version parameters.
+     * continuing to include specifying help or version parameters.
      *
      * @return Whether application execution should continue once the pinto bean has been constructed.
      */
@@ -190,14 +191,14 @@ public abstract class AbstractPintoBean {
             int              pageWidth;
             PintoApplication application = _parent.getClass().getAnnotation(PintoApplication.class);
             if (application == null) {
-                appName = _parent.getClass().getSimpleName();
+                appName   = _parent.getClass().getSimpleName();
                 copyright = introduction = null;
                 pageWidth = WIDTH;
             } else {
-                appName = application.value();
-                copyright = application.copyright();
+                appName      = application.value();
+                copyright    = application.copyright();
                 introduction = application.introduction();
-                pageWidth = application.pageWidth();
+                pageWidth    = application.pageWidth();
             }
 
             getPrintStream().println(WordUtils.wrap(appName, pageWidth));
@@ -228,7 +229,7 @@ public abstract class AbstractPintoBean {
                 }
 
                 parameterText.append(WordUtils.wrap(parameter.getHelp(), pageWidth - HANGING_INDENT, INDENT_FILLER, true));
-                getPrintStream().println(parameterText.toString());
+                getPrintStream().println(parameterText);
             }
         }
     }
@@ -244,8 +245,8 @@ public abstract class AbstractPintoBean {
         String           appName, version, copyright;
         PintoApplication application = _parent.getClass().getAnnotation(PintoApplication.class);
         if (application == null) {
-            appName = _parent.getClass().getSimpleName();
-            version = getVersionFromParent();
+            appName   = _parent.getClass().getSimpleName();
+            version   = getVersionFromParent();
             copyright = null;
         } else {
             appName = resolveAttribute(application.value());
@@ -285,7 +286,7 @@ public abstract class AbstractPintoBean {
      *
      * @return A map with the list items separated into key-value pairs.
      */
-    protected Map<String, String> addKeyValueListToParameter(final List<String> keyValues, final String delimiter) {
+    protected Map<String, String> addKeyValueListToParameter(final List<String> keyValues, @SuppressWarnings("SameParameterValue") final String delimiter) {
         final Map<String, String> parameters = new HashMap<>();
         for (final String keyValue : keyValues) {
             if (!StringUtils.isBlank(keyValue)) {
@@ -373,8 +374,8 @@ public abstract class AbstractPintoBean {
         for (Method method : methods) {
             Parameter annotation = method.getAnnotation(Parameter.class);
             if (annotation != null) {
-                if (_log.isDebugEnabled()) {
-                    _log.debug("Found command-line parameter annotation " + annotation.value() + " on " + getClass().getName() + "." + method.getName() + "() method");
+                if (log.isDebugEnabled()) {
+                    log.debug("Found command-line parameter annotation {} on {}.{}() method", annotation.value(), getClass().getName(), method.getName());
                 }
                 final ParameterData parameter = new ParameterData(method, annotation);
                 if (_parametersByShortOption.containsKey(parameter.getShortOption())) {
@@ -442,7 +443,7 @@ public abstract class AbstractPintoBean {
                         throw new PintoException(PintoExceptionType.SyntaxFormat, "You can only specify the " + parameter.getShortOption() + "/" + parameter.getLongOption() + " parameter once on the command line.");
                     }
                 } else {
-                    _parameters.put(parameter.getShortOption(), new ArrayList<String>());
+                    _parameters.put(parameter.getShortOption(), new ArrayList<>());
                 }
 
                 // Remove explicit parameters from default values to be set.
@@ -562,24 +563,24 @@ public abstract class AbstractPintoBean {
 
         switch (ArgCount) {
             case StandAlone:
-                if (_log.isDebugEnabled()) {
-                    _log.debug("Found parameter " + parameterId + " specified as StandAlone parameter, comes with " + argCount + " arguments");
+                if (log.isDebugEnabled()) {
+                    log.debug("Found parameter {} specified as StandAlone parameter, comes with {} arguments", parameterId, argCount);
                 }
                 if (argCount > 0) {
                     throw new PintoException(PintoExceptionType.SyntaxFormat, "The parameter " + parameterId + " does not accept any arguments.");
                 }
                 break;
             case OneArgument:
-                if (_log.isDebugEnabled()) {
-                    _log.debug("Found parameter " + parameterId + " specified as OneArgument parameter, comes with " + argCount + " arguments");
+                if (log.isDebugEnabled()) {
+                    log.debug("Found parameter {} specified as OneArgument parameter, comes with {} arguments", parameterId, argCount);
                 }
                 if (argCount != 1 && !parameter.getMultiplesAllowed()) {
                     throw new PintoException(PintoExceptionType.SyntaxFormat, "The parameter " + parameterId + " only accepts a single argument.");
                 }
                 break;
             case OneToN:
-                if (_log.isDebugEnabled()) {
-                    _log.debug("Found parameter " + parameterId + " specified as OneToN parameter, comes with " + argCount + " arguments");
+                if (log.isDebugEnabled()) {
+                    log.debug("Found parameter {} specified as OneToN parameter, comes with {} arguments", parameterId, argCount);
                 }
                 if (argCount == 0) {
                     throw new PintoException(PintoExceptionType.SyntaxFormat, "The parameter " + parameterId + " requires one or more arguments.");
@@ -587,16 +588,16 @@ public abstract class AbstractPintoBean {
                 break;
             case SpecificCount:
                 int acceptedArgCount = parameter.getExactArgCount();
-                if (_log.isDebugEnabled()) {
-                    _log.debug("Found parameter " + parameterId + " specified as SpecificCount parameter with " + acceptedArgCount + " arguments required, comes with " + argCount + " arguments");
+                if (log.isDebugEnabled()) {
+                    log.debug("Found parameter {} specified as SpecificCount parameter with {} arguments required, comes with {} arguments", parameterId, acceptedArgCount, argCount);
                 }
                 if (argCount != acceptedArgCount) {
                     throw new PintoException(PintoExceptionType.SyntaxFormat, "The parameter " + parameterId + " requires exactly " + acceptedArgCount + " arguments.");
                 }
                 break;
             case ZeroToN:
-                if (_log.isDebugEnabled()) {
-                    _log.debug("Found parameter " + parameterId + " specified as ZeroToN parameter, comes  with " + argCount + " arguments");
+                if (log.isDebugEnabled()) {
+                    log.debug("Found parameter {} specified as ZeroToN parameter, comes  with {} arguments", parameterId, argCount);
                 }
         }
     }
@@ -697,8 +698,6 @@ public abstract class AbstractPintoBean {
         }
     }
 
-    private static final Logger _log = LoggerFactory.getLogger(AbstractPintoBean.class);
-
     /**
      * This is the text to place before each option in the help text.
      */
@@ -727,17 +726,16 @@ public abstract class AbstractPintoBean {
     private static final String[] OPTION_DELIMITERS      = new String[]{LONG_OPTION_DELIMITER, SHORT_OPTION_DELIMITER};
     public static final  String   PROPERTY_INDICATOR     = "property:";
 
+    private final Object _parent;
+
     /**
      * The print stream for help text and user messages.
      */
-    private PrintStream _printStream = System.out;
-    private final Object _parent;
-
-    private boolean _help;
-    private boolean _version = false;
-    private String _outputStreamAdapter;
-
-    private List<String> _arguments;
+    private PrintStream                _printStream;
+    private boolean                    _help;
+    private String                     _outputStreamAdapter;
+    private List<String>               _arguments;
+    private boolean                    _version                     = false;
     private Map<String, List<String>>  _parameters                  = new LinkedHashMap<>();
     private List<String>               _trailing                    = new ArrayList<>();
     private Map<String, ParameterData> _parametersByShortOption     = new HashMap<>();

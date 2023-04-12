@@ -11,48 +11,46 @@ package org.nrg.framework.orm.hibernate;
 
 import com.google.common.collect.ImmutableMap;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.lang3.StringUtils;
-import org.apache.commons.lang3.tuple.Pair;
 import org.apache.commons.text.StringSubstitutor;
-import org.hibernate.Criteria;
-import org.hibernate.Hibernate;
-import org.hibernate.HibernateException;
-import org.hibernate.LockOptions;
-import org.hibernate.NonUniqueObjectException;
-import org.hibernate.Session;
-import org.hibernate.SessionFactory;
-import org.hibernate.criterion.Criterion;
-import org.hibernate.criterion.Example;
-import org.hibernate.criterion.Order;
-import org.hibernate.criterion.Projections;
-import org.hibernate.criterion.Restrictions;
+import org.hibernate.*;
 import org.hibernate.envers.AuditReader;
 import org.hibernate.envers.AuditReaderFactory;
-import org.nrg.framework.ajax.PaginatedRequest;
+import org.hibernate.query.Query;
 import org.nrg.framework.ajax.hibernate.HibernatePaginatedRequest;
 import org.nrg.framework.generics.AbstractParameterizedWorker;
 import org.nrg.framework.generics.GenericUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 
-import javax.persistence.metamodel.EntityType;
+import javax.annotation.Nonnull;
+import javax.persistence.EntityManager;
+import javax.persistence.criteria.*;
 import java.io.Serializable;
-import java.util.Date;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
+import java.util.stream.Collectors;
 
 @Slf4j
 public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extends AbstractParameterizedWorker<E> implements BaseHibernateDAO<E> {
     public static final String DEFAULT_CACHE_REGION = "nrg";
 
+    private static final String HQL_EXISTS_BODY  = "select 1 from ${type} where ";
+    private static final String HQL_EXISTS_WHERE = "${property} = :${property}";
+
+    private final String  _hqlExistsBody;
+    private final boolean _isAuditable;
+    private final String  _cacheRegion;
+
+    private SessionFactory _factory;
+
     protected AbstractHibernateDAO() {
         this(null, null);
     }
 
+    @SuppressWarnings("unused")
     protected AbstractHibernateDAO(final Class<E> clazz) {
         this(clazz, null);
     }
 
+    @SuppressWarnings("unused")
     protected AbstractHibernateDAO(final SessionFactory factory) {
         this(null, factory);
     }
@@ -66,20 +64,15 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
         }
 
         final Class<E> parameterizedType = getParameterizedType();
-        _isAuditable           = HibernateUtils.isAuditable(parameterizedType);
-        _cacheRegion           = extractCacheRegion(parameterizedType);
-        _addDistinctRootEntity = HibernateUtils.hasEagerlyFetchedCollection(parameterizedType);
-        _hqlExistsBody         = getHqlExistsComponent(HQL_EXISTS_BODY, "type", parameterizedType.getName());
-    }
-
-    public static Order getOrder(final String sortColumn, final PaginatedRequest.SortDir sortDir) {
-        return sortDir == PaginatedRequest.SortDir.ASC ? Order.asc(sortColumn) : Order.desc(sortColumn);
+        _isAuditable   = HibernateUtils.isAuditable(parameterizedType);
+        _cacheRegion   = extractCacheRegion(parameterizedType);
+        _hqlExistsBody = getHqlExistsComponent(HQL_EXISTS_BODY, "type", parameterizedType.getName());
     }
 
     /**
      * {@inheritDoc}
      */
-    @Autowired(required = false)
+    @Autowired
     @Override
     public void setSessionFactory(final SessionFactory factory) {
         log.debug("Setting session factory in setter: {}", factory.hashCode());
@@ -135,12 +128,12 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
     @Override
     public void saveOrUpdate(final E entity) {
         try {
-            final Criteria criteria = getCriteriaForType();
-            criteria.add(Restrictions.eq("id", entity.getId()));
-            if (!criteria.list().isEmpty()) {
-                update(entity);
-            } else {
+            final QueryBuilder<E> builder  = newQueryBuilder();
+            final List<E>         existing = getSession().createQuery(builder.getQuery().where(builder.getBuilder().equal(builder.getRoot().get("id"), entity.getId()))).getResultList();
+            if (existing.isEmpty()) {
                 create(entity);
+            } else {
+                update(entity);
             }
         } catch (NonUniqueObjectException e) {
             getSession().merge(entity);
@@ -152,7 +145,7 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
      */
     @Override
     public List<E> findAll() {
-        return findByCriteria();
+        return findAllImpl(false);
     }
 
     /**
@@ -160,9 +153,7 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
      */
     @Override
     public List<E> findAllEnabled() {
-        final Criteria criteria = getCriteriaForType();
-        criteria.add(Restrictions.eq("enabled", true));
-        return GenericUtils.convertToTypedList(criteria.list(), getParameterizedType());
+        return findAllImpl(true);
     }
 
     /**
@@ -170,99 +161,82 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
      */
     @Override
     public List<E> findPaginated(final HibernatePaginatedRequest paginatedRequest) {
-        final Criteria criteria = getCriteriaForType();
+        final QueryBuilder<E> builder = newQueryBuilder();
         if (paginatedRequest.hasFilters()) {
-            EntityType<E> entityType = getSession().getSessionFactory().getMetamodel().entity(getParameterizedType());
-            for (Criterion criterion : paginatedRequest.getCriterion(entityType)) {
-                criteria.add(criterion);
-            }
+            List<Expression<?>> expressions = paginatedRequest.getCriterion();
+            log.debug("Found {} expressions", expressions.size());
         }
+
         if (_isAuditable) {
-            criteria.add(Restrictions.eq("enabled", true));
+            builder.getBuilder().equal(builder.getRoot().get("enabled"), true);
         }
 
         if (paginatedRequest.getSortBys().isEmpty()) {
-            criteria.addOrder(paginatedRequest.getOrder());
+            builder.getQuery().orderBy(paginatedRequest.getOrder());
         } else {
-            for (final Pair<String, PaginatedRequest.SortDir> sortBy : paginatedRequest.getSortBys()) {
-                criteria.addOrder(getOrder(sortBy.getKey(), sortBy.getValue()));
-            }
+            builder.getQuery().orderBy(paginatedRequest.getSortBys()
+                                                       .stream()
+                                                       .map(pair -> builder.getOrder(pair.getValue(), pair.getKey()))
+                                                       .collect(Collectors.toList()));
         }
 
-        criteria.setMaxResults(paginatedRequest.getPageSize());
-        criteria.setFirstResult(paginatedRequest.getOffset());
-        return GenericUtils.convertToTypedList(criteria.list(), getParameterizedType());
+        final Query<E> query = getSession().createQuery(builder.getQuery());
+        query.setFirstResult(paginatedRequest.getOffset());
+        query.setFetchSize(paginatedRequest.getPageSize());
+        return query.getResultList();
     }
 
     @Override
     public long countAll() {
-        final Criteria criteria = getCriteriaForType();
-        criteria.setProjection(Projections.rowCount());
-        return (long) criteria.uniqueResult();
+        return newQueryBuilder().count();
     }
 
     @Override
     public long countAllEnabled() {
-        final Criteria criteria = getCriteriaForType();
-        criteria.setProjection(Projections.rowCount());
-        criteria.add(Restrictions.eq("enabled", true));
-        return (long) criteria.uniqueResult();
+        QueryBuilder<E> builder = newQueryBuilder();
+        builder.eq("enabled", true);
+        return builder.count();
     }
 
     /**
      * @see BaseHibernateDAO#findByExample(BaseHibernateEntity, String[])
      */
     @Override
-    public List<E> findByExample(E exampleInstance, String[] excludeProperty) {
-        final Criteria criteria = getCriteriaForType();
+    public List<E> findByExample(E example, String[] excludeProperties) {
         if (_isAuditable) {
-            exampleInstance.setEnabled(true);
+            example.setEnabled(true);
         }
-        final Example example = Example.create(exampleInstance);
-        for (final String exclude : excludeProperty) {
-            if (!_isAuditable || !exclude.equals("enabled")) {
-                example.excludeProperty(exclude);
-            }
-        }
-        criteria.add(example);
-        return GenericUtils.convertToTypedList(criteria.list(), getParameterizedType());
+        return findAllByExample(example, excludeProperties);
     }
 
     /**
      * @see BaseHibernateDAO#findByExample(BaseHibernateEntity, String[])
      */
     @Override
-    public List<E> findAllByExample(final E exampleInstance, final String[] excludeProperty) {
-        final Criteria criteria = getCriteriaForType();
-        final Example  example  = Example.create(exampleInstance);
-        for (final String exclude : excludeProperty) {
-            example.excludeProperty(exclude);
-        }
-        criteria.add(example);
-        return GenericUtils.convertToTypedList(criteria.list(), getParameterizedType());
+    public List<E> findAllByExample(final E example, final String[] excludeProperties) {
+        QueryBuilder<E> queryBuilder = newQueryBuilder();
+        queryBuilder.example(example, Arrays.asList(excludeProperties));
+        return getSession().createQuery(queryBuilder.getQuery()).getResultList();
     }
 
     @Override
     public List<E> findByProperty(final String property, final Object value) {
-        final Criteria criteria = getCriteriaForType();
-        criteria.add(Restrictions.eq(property, value));
+        QueryBuilder<E> queryBuilder = newQueryBuilder();
+        Predicate       predicate    = queryBuilder.getBuilder().equal(queryBuilder.getRoot().get(property), value);
         if (_isAuditable) {
-            criteria.add(Restrictions.eq("enabled", true));
+            queryBuilder.getBuilder().and(predicate, queryBuilder.getBuilder().equal(queryBuilder.getRoot().get("enabled"), true));
         }
-        return emptyToNull(GenericUtils.convertToTypedList(criteria.list(), getParameterizedType()));
+        return emptyToNull(getSession().createQuery(queryBuilder.getQuery()).getResultList());
     }
 
     @Override
     public List<E> findByProperties(final Map<String, Object> properties) {
-        final Criteria criteria = getCriteriaForType();
-        for (final String property : properties.keySet()) {
-            final Object value = properties.get(property);
-            criteria.add(Restrictions.eq(property, value));
-        }
         if (_isAuditable) {
-            criteria.add(Restrictions.eq("enabled", true));
+            properties.putIfAbsent("enabled", true);
         }
-        return emptyToNull(GenericUtils.convertToTypedList(criteria.list(), getParameterizedType()));
+        QueryBuilder<E> queryBuilder = newQueryBuilder();
+        queryBuilder.and(properties);
+        return emptyToNull(getSession().createQuery(queryBuilder.getQuery()).getResultList());
     }
 
     @Override
@@ -397,6 +371,14 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
         return ImmutableMap.of(property1, value1, property2, value2, property3, value3, property4, value4);
     }
 
+    protected List<E> findAllImpl(boolean filterByEnabled) {
+        QueryBuilder<E> queryBuilder = newQueryBuilder();
+        if (filterByEnabled) {
+            queryBuilder.eq("enabled", true);
+        }
+        return getSession().createQuery(queryBuilder.getQuery()).getResultList();
+    }
+
     @SuppressWarnings("unused")
     protected E getEntityFromResult(final Object result) {
         if (result == null) {
@@ -415,6 +397,30 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
     }
 
     /**
+     * Returns the current entity manager.
+     *
+     * @return The current entity manager if available.
+     */
+    protected EntityManager getEntityManager() {
+        try {
+            return _factory.createEntityManager();
+        } catch (HibernateException exception) {
+            log.error("Trying to get session for parameterized type: {}", getParameterizedType(), exception);
+            throw exception;
+        }
+    }
+
+    /**
+     * Creates a new query builder for an atomic operation.
+     *
+     * @return The new query builder instance.
+     */
+    @Nonnull
+    protected QueryBuilder<E> newQueryBuilder() {
+        return new QueryBuilder<>(getEntityManager(), getParameterizedType());
+    }
+
+    /**
      * Returns the current Hibernate session object.
      *
      * @return The current Hibernate session object if available.
@@ -425,55 +431,6 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
         } catch (HibernateException exception) {
             log.error("Trying to get session for parameterized type: {}", getParameterizedType(), exception);
             throw exception;
-        }
-    }
-
-    /**
-     * Use this inside subclasses as a convenience method.
-     *
-     * @param criterion The criteria on which you want to search.
-     *
-     * @return All entities matching the submitted criteria.
-     */
-    protected List<E> findByCriteria(final Criterion... criterion) {
-        final Criteria criteria = getCriteriaForType();
-        for (final Criterion c : criterion) {
-            criteria.add(c);
-        }
-        return GenericUtils.convertToTypedList(criteria.list(), getParameterizedType());
-    }
-
-    /**
-     * Gets a {@link Criteria Criteria object} for the parameterized type of the concrete definition. Default standard
-     * values are set for the criteria object, including {@link Criteria#setCacheable(boolean)} set to <b>true</b>.
-     *
-     * @return An initialized {@link Criteria Criteria object}.
-     */
-    protected Criteria getCriteriaForType() {
-        final Criteria criteria = getSession().createCriteria(getParameterizedType(), StringUtils.uncapitalize(getParameterizedType().getSimpleName()));
-        criteria.setCacheable(true);
-        criteria.setCacheRegion(getCacheRegion());
-        if (_addDistinctRootEntity) {
-            criteria.setResultTransformer(Criteria.DISTINCT_ROOT_ENTITY);
-        }
-        return criteria;
-    }
-
-    /**
-     * Add a {@link Restrictions} {@link Criterion criterion} to the {@link Criteria} object for the name/value pair. If
-     * the value is null, the criterion is set to {@link Restrictions#isNull(String)} for the indicated name, otherwise
-     * it's set to the given value.
-     *
-     * @param criteria The {@link Criteria} object to which the restriction should be added.
-     * @param name     The name of the property.
-     * @param value    The value of the property. May be null.
-     */
-    @SuppressWarnings("unused")
-    protected void addNullableCriteria(final Criteria criteria, final String name, final Object value) {
-        if (value == null) {
-            criteria.add(Restrictions.isNull(name));
-        } else {
-            criteria.add(Restrictions.eq(name, value));
         }
     }
 
@@ -532,6 +489,7 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
         return list == null || list.isEmpty();
     }
 
+    @SuppressWarnings("unused")
     protected String getCacheRegion() {
         return _cacheRegion;
     }
@@ -549,14 +507,4 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
     private static String getHqlExistsComponent(final String hqlExistsBody, final String type, final String name) {
         return StringSubstitutor.replace(hqlExistsBody, parameters(type, name));
     }
-
-    private static final String HQL_EXISTS_BODY  = "select 1 from ${type} where ";
-    private static final String HQL_EXISTS_WHERE = "${property} = :${property}";
-
-    private SessionFactory _factory;
-
-    private final String  _hqlExistsBody;
-    private final boolean _isAuditable;
-    private final String  _cacheRegion;
-    private final boolean _addDistinctRootEntity;
 }

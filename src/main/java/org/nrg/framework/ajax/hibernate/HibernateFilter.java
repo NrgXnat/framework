@@ -4,20 +4,21 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonValue;
 import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
-import org.hibernate.criterion.Criterion;
-import org.hibernate.criterion.MatchMode;
-import org.hibernate.criterion.Restrictions;
 import org.nrg.framework.ajax.Filter;
 import org.nrg.framework.ajax.sql.NumericFilter;
 import org.nrg.framework.ajax.sql.StringFilter;
 import org.nrg.framework.ajax.sql.TimestampFilter;
 import org.nrg.framework.orm.hibernate.AbstractHibernateDAO;
+import org.nrg.framework.orm.hibernate.BaseHibernateEntity;
+import org.nrg.framework.orm.hibernate.QueryBuilder;
 
-import javax.persistence.metamodel.EntityType;
+import javax.persistence.criteria.Predicate;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
@@ -34,32 +35,38 @@ import java.util.List;
 @EqualsAndHashCode(callSuper = false)
 @JsonInclude
 public class HibernateFilter extends Filter {
-    private boolean not;
-    private Object value;
-    private Object[] values;
-    private Object lo;
-    private Object hi;
-    private Operator operator;
-    private List<HibernateFilter> andFilters;
-    private List<HibernateFilter> orFilters;
+    @Builder.Default
+    private       boolean               not        = false;
+    @Builder.Default
+    private       Object                value      = null;
+    @Builder.Default
+    private       Object[]              values     = null;
+    @Builder.Default
+    private       Object                lo         = null;
+    @Builder.Default
+    private       Object                hi         = null;
+    @Builder.Default
+    private       Operator              operator   = null;
+    @Builder.Default
+    private final List<HibernateFilter> andFilters = new ArrayList<>();
+    @Builder.Default
+    private final List<HibernateFilter> orFilters  = new ArrayList<>();
 
     @JsonIgnore
-    public Criterion makeCriterion(String property, EntityType<?> entityType) {
-        Criterion c = null;
-        if (orFilters != null && !orFilters.isEmpty()) {
-            Criterion[] subCriteria = getSubCriteria(orFilters, property, entityType);
-            c = Restrictions.or(subCriteria);
+    public <E extends BaseHibernateEntity> Predicate makeCriterion(QueryBuilder<E> builder, String property) {
+        Predicate predicate = null;
+        if (!orFilters.isEmpty()) {
+            Predicate[] subCriteria = getSubCriteria(orFilters, builder, property);
+            predicate = builder.or(subCriteria);
         }
-        if (andFilters != null && !andFilters.isEmpty()) {
-            Criterion[] subCriteria = getSubCriteria(andFilters, property, entityType);
-            if (c != null) {
-                c = Restrictions.and(Restrictions.and(subCriteria), c);
-            } else {
-                c = Restrictions.and(subCriteria);
-            }
+        if (!andFilters.isEmpty()) {
+            Predicate[] subCriteria = getSubCriteria(andFilters, builder, property);
+            predicate = predicate != null
+                        ? builder.and(builder.and(subCriteria), predicate)
+                        : builder.and(subCriteria);
         }
-        if (c != null) {
-            return c;
+        if (predicate != null) {
+            return predicate;
         }
         switch (operator) {
             case EQ:
@@ -68,13 +75,13 @@ public class HibernateFilter extends Filter {
             case GT:
             case LE:
             case GE:
-                value = handleLongType(value, entityType.getAttribute(property).getJavaType());
+                value = handleLongType(value, builder.getJavaType(property));
                 break;
             case IN:
-                values = Arrays.stream(values).map(value1 -> handleLongType(value1, entityType.getAttribute(property).getJavaType())).toArray();
+                values = Arrays.stream(values).map(value1 -> handleLongType(value1, builder.getJavaType(property))).toArray();
             case BETWEEN:
-                lo = handleLongType(lo, entityType.getAttribute(property).getJavaType());
-                hi = handleLongType(hi, entityType.getAttribute(property).getJavaType());
+                lo = handleLongType(lo, builder.getJavaType(property));
+                hi = handleLongType(hi, builder.getJavaType(property));
                 break;
             case ILIKE:
             case LIKE:
@@ -86,57 +93,58 @@ public class HibernateFilter extends Filter {
         }
         switch (operator) {
             case EQ:
-                c = Restrictions.eq(property, value);
+                predicate = builder.eq(property, value);
                 break;
             case NE:
-                c = Restrictions.ne(property, value);
+                predicate = builder.ne(property, value);
                 break;
             case LT:
-                c = Restrictions.lt(property, value);
+                predicate = builder.lt(property, value);
                 break;
             case GT:
-                c = Restrictions.gt(property, value);
+                predicate = builder.gt(property, value);
                 break;
             case LE:
-                c = Restrictions.le(property, value);
+                predicate = builder.le(property, value);
                 break;
             case GE:
-                c = Restrictions.ge(property, value);
+                predicate = builder.ge(property, value);
                 break;
             case IN:
-                c = Restrictions.in(property, values);
+                predicate = builder.in(property, values);
                 break;
             case BETWEEN:
-                c = Restrictions.between(property, lo, hi);
+                predicate = builder.between(property, lo, hi);
                 break;
             case LIKE:
-                c = Restrictions.like(property, (String) value, MatchMode.ANYWHERE);
+                predicate = builder.like(property, (String) value);
                 break;
             case ILIKE:
             default:
-                c = Restrictions.ilike(property, (String) value, MatchMode.ANYWHERE);
+                predicate = builder.ilike(property, (String) value);
                 break;
         }
-        return not ? Restrictions.not(c) : c;
+        return not ? builder.not(predicate) : predicate;
     }
 
-    private Criterion[] getSubCriteria(List<HibernateFilter> filters, String property, EntityType<?> entityType) {
+    private <E extends BaseHibernateEntity> Predicate[] getSubCriteria(List<HibernateFilter> filters, QueryBuilder<E> builder, String property) {
         return filters.stream()
-                .map(f -> f.makeCriterion(property, entityType))
-                .toArray(Criterion[]::new);
+                      .map(f -> f.makeCriterion(builder, property))
+                      .toArray(Predicate[]::new);
     }
 
     /**
      * Jackson deserializes numbers to Integer unless they are >32b, but Hibernate needs Longs
-     * @param v the deserialized value
+     *
+     * @param v    the deserialized value
      * @param type the column type
+     *
      * @return the value with proper type
      */
     private Object handleLongType(Object v, Class<?> type) {
-        if (v instanceof Number && type.isAssignableFrom(Long.class)) {
-            v = ((Number) v).longValue();
-        }
-        return v;
+        return v instanceof Number && type.isAssignableFrom(Long.class)
+               ? ((Number) v).longValue()
+               : v;
     }
 
     public enum Operator {
@@ -152,6 +160,7 @@ public class HibernateFilter extends Filter {
         BETWEEN("between");
 
         final String op;
+
         Operator(String op) {
             this.op = op;
         }

@@ -33,6 +33,8 @@ import org.springframework.transaction.annotation.EnableTransactionManagement;
 import org.springframework.transaction.support.ResourceTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import javax.persistence.EntityManager;
+import javax.persistence.EntityManagerFactory;
 import javax.sql.DataSource;
 import java.util.List;
 import java.util.Properties;
@@ -100,6 +102,11 @@ public class OrmTestConfiguration {
     @Bean
     public TransactionTemplate transactionTemplate(final PlatformTransactionManager transactionManager) {
         return new TransactionTemplate(transactionManager);
+    }
+
+    @Bean
+    public EntityManager entityManager(final FactoryBean<SessionFactory> sessionFactory) throws Exception {
+        return sessionFactory.getObject().createEntityManager();
     }
 
     @Bean

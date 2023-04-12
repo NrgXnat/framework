@@ -185,6 +185,13 @@ public class StreamUtils {
         return partitioned;
     }
 
+    @SafeVarargs
+    public static <T> List<T> asList(T first, T... others) {
+        List<T> list = Arrays.asList(others);
+        list.add(0, first);
+        return list;
+    }
+
     private static <K, V> Map<K, V> reduceMapByKey(final Map<K, V> map, final Predicate<Map.Entry<K, V>> predicate) {
         return map.entrySet().stream().filter(predicate).collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
     }

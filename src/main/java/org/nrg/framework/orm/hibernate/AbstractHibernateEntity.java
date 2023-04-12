@@ -21,7 +21,13 @@ import org.hibernate.annotations.TypeDefs;
 import org.hibernate.annotations.UpdateTimestamp;
 import org.nrg.framework.orm.NrgEntity;
 
-import javax.persistence.*;
+import javax.persistence.Column;
+import javax.persistence.GeneratedValue;
+import javax.persistence.GenerationType;
+import javax.persistence.Id;
+import javax.persistence.MappedSuperclass;
+import javax.persistence.Temporal;
+import javax.persistence.TemporalType;
 import java.io.Serializable;
 import java.util.Date;
 import java.util.Objects;
@@ -40,7 +46,7 @@ import java.util.Objects;
  * This also supplies type definitions for <b>json</b> and <b>jsonb</b> properties. These types allow you to store
  * entity properties as JSON columns in the database. The properties may be typed as pure JsonNode or similar types or
  * as classes that can be serialized to and deserialized from JSON.
- *
+ * <p>
  * Configure your JSON property in an entity class with the following annotations:
  *
  * <pre>
@@ -55,14 +61,13 @@ import java.util.Objects;
  *
  * The <a href="https://www.postgresql.org/docs/9.4/datatype-json.html">PostgreSQL documentation</a> describes the
  * differences between the <b>JSON</b> and <b>JSONB</b> data types.
- *
+ * <p>
  * Note that JSON attributes are not currently compatible with the H2 database used for basic unit tests. Possible
  * workarounds are described <a href="https://vladmihalcea.com/how-to-map-json-objects-using-generic-hibernate-types">in
  * this issue</a>.
  */
 @TypeDefs({@TypeDef(name = "json", typeClass = JsonStringType.class), @TypeDef(name = "jsonb", typeClass = JsonBinaryType.class)})
 @MappedSuperclass
-@SuppressWarnings("serial")
 abstract public class AbstractHibernateEntity implements BaseHibernateEntity, Serializable {
     /**
      * Adds the submitted properties to the properties of the base {@link NrgEntity} class to exclude those properties

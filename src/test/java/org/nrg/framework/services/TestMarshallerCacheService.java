@@ -9,26 +9,30 @@
 
 package org.nrg.framework.services;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertTrue;
-
-import javax.inject.Inject;
-
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.nrg.framework.exceptions.NrgServiceException;
 import org.nrg.framework.test.models.containers.MarshalableList;
 import org.nrg.framework.test.models.entities.MarshalableThingy;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.ContextConfiguration;
-import org.springframework.test.context.junit4.SpringJUnit4ClassRunner;
+import org.springframework.test.context.junit.jupiter.SpringExtension;
 import org.w3c.dom.Document;
 import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
 
-@RunWith(SpringJUnit4ClassRunner.class)
+import static org.assertj.core.api.AssertionsForInterfaceTypes.assertThat;
+
+@ExtendWith(SpringExtension.class)
 @ContextConfiguration(classes = TestMarshallerCacheServiceConfiguration.class)
 public class TestMarshallerCacheService {
+    private final MarshallerCacheService _service;
+
+    @Autowired
+    public TestMarshallerCacheService(final MarshallerCacheService service) {
+        _service = service;
+    }
+
     @Test
     public void testMarshalToString() throws NrgServiceException {
         MarshalableThingy thingy = new MarshalableThingy();
@@ -37,14 +41,15 @@ public class TestMarshallerCacheService {
         thingy.setAge(42);
         thingy.setNotImportant("xxxxxxxx");
         String xml = _service.marshal(thingy);
-        assertNotNull(xml);
-        assertTrue(xml.contains("<marshalableThingy>"));
-        assertTrue(xml.contains("    <address>1313 Mockingbird Lane</address>"));
-        assertTrue(xml.contains("    <age>42</age>"));
-        assertTrue(xml.contains("    <name>Herman Munster</name>"));
-        assertTrue(xml.contains("</marshalableThingy>"));
+        assertThat(xml).isNotNull()
+                       .isNotEmpty()
+                       .contains("<marshalableThingy>")
+                       .contains("    <address>1313 Mockingbird Lane</address>")
+                       .contains("    <age>42</age>")
+                       .contains("    <name>Herman Munster</name>")
+                       .contains("</marshalableThingy>");
     }
-    
+
     @Test
     public void testMarshalToDocument() {
         MarshalableThingy thingy = new MarshalableThingy();
@@ -52,17 +57,23 @@ public class TestMarshallerCacheService {
         thingy.setAddress("1313 Mockingbird Lane");
         thingy.setAge(42);
         thingy.setNotImportant("xxxxxxxx");
-        Document document = _service.marshalToDocument(thingy);
-        assertNotNull(document);
-        NodeList elements = document.getElementsByTagName("address");
-        assertEquals(1, elements.getLength());
-        Node address = elements.item(0);
-        assertEquals("address", address.getNodeName());
-        assertEquals("1313 Mockingbird Lane", address.getTextContent());
-        elements = document.getElementsByTagName("notImportant");
-        assertEquals(0, elements.getLength());
+        final Document document = _service.marshalToDocument(thingy);
+        assertThat(document).isNotNull();
+
+        final NodeList elements1 = document.getElementsByTagName("address");
+        assertThat(elements1).isNotNull()
+                             .hasFieldOrPropertyWithValue("length", 1);
+
+        final Node address = elements1.item(0);
+        assertThat(address).isNotNull()
+                           .hasFieldOrPropertyWithValue("nodeName", "address")
+                           .hasFieldOrPropertyWithValue("textContent", "1313 Mockingbird Lane");
+
+        final NodeList elements2 = document.getElementsByTagName("notImportant");
+        assertThat(elements2).isNotNull()
+                             .hasFieldOrPropertyWithValue("length", 0);
     }
-    
+
     @Test
     public void testMarshalListToString() throws NrgServiceException {
         MarshalableThingy thingy1 = new MarshalableThingy();
@@ -84,8 +95,9 @@ public class TestMarshallerCacheService {
         list.add(thingy1);
         list.add(thingy2);
         list.add(thingy3);
+
         String xml = _service.marshal(list);
-        assertNotNull(xml);
+        assertThat(xml).isNotNull().isNotEmpty();
         // TODO: This doesn't work, even when the generic list is in the same package as MarshalableThingy. It fails with the exception:
         // [javax.xml.bind.JAXBException: class org.nrg.framework.test.models.MarshalableThingy nor any of its super class is known to this context.]
         // Figure this out!
@@ -94,7 +106,4 @@ public class TestMarshallerCacheService {
         // genericList.add(thingy2);
         // genericList.add(thingy3);
     }
-    
-    @Inject
-    private MarshallerCacheService _service;
 }

@@ -25,6 +25,13 @@ import java.util.Map;
  */
 public interface BaseHibernateService<E extends BaseHibernateEntity> extends NrgService {
     /**
+     * Returns a new {@link QueryBuilder query builder} for the entity type.
+     *
+     * @return A new {@link QueryBuilder query builder} instance.
+     */
+    QueryBuilder<E> newQueryBuilder();
+
+    /**
      * Gets a new entity object, using the entity constructor matching the submitted parameters. Note
      * that the new entity is not yet created and added to the system!
      *

@@ -16,18 +16,16 @@ import org.apache.commons.lang3.RandomStringUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.tuple.Pair;
 import org.assertj.core.api.ObjectAssert;
-import org.junit.Ignore;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.Disabled;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.nrg.framework.ajax.hibernate.HibernateFilter;
 import org.nrg.framework.services.SerializerService;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ContextConfiguration;
-import org.springframework.test.context.junit4.SpringJUnit4ClassRunner;
+import org.springframework.test.context.junit.jupiter.SpringExtension;
 import org.springframework.transaction.annotation.Transactional;
 
-import javax.validation.ConstraintViolationException;
 import java.io.IOException;
 import java.time.Duration;
 import java.time.Instant;
@@ -40,12 +38,19 @@ import java.util.stream.Stream;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @SuppressWarnings("CommentedOutCode")
-@RunWith(SpringJUnit4ClassRunner.class)
+@ExtendWith(SpringExtension.class)
 @ContextConfiguration(classes = SimpleEntityServiceTestConfiguration.class)
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
 @Slf4j
 public class SimpleEntityServiceTest {
-    // @Test(expected = ConstraintViolationException.class)
+    private final SimpleEntityService _service;
+    private final SerializerService   _serializer;
+
+    public SimpleEntityServiceTest(final SimpleEntityService service, final SerializerService serializer) {
+        _service        = service;
+        _serializer     = serializer;
+    }
+
     @Test
     public void testNullSimpleEntity() {
         final SimpleEntity entity = _service.newEntity();
@@ -55,7 +60,7 @@ public class SimpleEntityServiceTest {
 
     @Test
     public void testPaginatedRequestPropertiesPopulated() {
-        final SimpleEntityPaginatedRequest fromConstructor = new SimpleEntityPaginatedRequest();
+        final SimpleEntityPaginatedRequest fromConstructor = new SimpleEntityPaginatedRequest(_service.newQueryBuilder());
         fromConstructor.setSortColumn("description");
         fromConstructor.setSortDir(PaginatedRequest.SortDir.ASC);
 
@@ -143,15 +148,15 @@ public class SimpleEntityServiceTest {
         assertThat(evenEntities).isNotNull().isNotEmpty().hasSize(50);
         assertThat(first50Entities).isNotNull().isNotEmpty().hasSize(50);
 
-        final SimpleEntityPaginatedRequest request1 = new SimpleEntityPaginatedRequest();
+        final SimpleEntityPaginatedRequest request1 = new SimpleEntityPaginatedRequest(_service.newQueryBuilder());
         request1.setPageSize(10);
         request1.setPageNumber(1);
         request1.setFiltersMap(ImmutableMap.of("username", HibernateFilter.builder().operator(HibernateFilter.Operator.LIKE).value("simple%").build()));
-        final SimpleEntityPaginatedRequest request2 = new SimpleEntityPaginatedRequest();
+        final SimpleEntityPaginatedRequest request2 = new SimpleEntityPaginatedRequest(_service.newQueryBuilder());
         request2.setPageSize(10);
         request2.setPageNumber(1);
         request2.setFiltersMap(ImmutableMap.of("description", HibernateFilter.builder().operator(HibernateFilter.Operator.EQ).value("even").build()));
-        final SimpleEntityPaginatedRequest request3 = new SimpleEntityPaginatedRequest();
+        final SimpleEntityPaginatedRequest request3 = new SimpleEntityPaginatedRequest(_service.newQueryBuilder());
         request3.setPageSize(10);
         request3.setPageNumber(1);
         request3.setSortDir(PaginatedRequest.SortDir.ASC);
@@ -196,7 +201,7 @@ public class SimpleEntityServiceTest {
     }
 
     @Test
-    @Ignore("Support for JSON types across PostgreSQL and H2 doesn't work properly with the current way of configuring json and jsonb columns: see https://github.com/vladmihalcea/hibernate-types/issues/179 for info on possible fixes")
+    @Disabled("Support for JSON types across PostgreSQL and H2 doesn't work properly with the current way of configuring json and jsonb columns: see https://github.com/vladmihalcea/hibernate-types/issues/179 for info on possible fixes")
     public void testAttributes() {
         final SimpleEntity entity = buildTestSimpleEntity();
         // entity.setAttributes(_serializer.deserializeJson(JSON));
@@ -287,10 +292,4 @@ public class SimpleEntityServiceTest {
                                                                              SimpleEntity.builder().name("Three 1").username("three-1").description("3").total(1).build(),
                                                                              SimpleEntity.builder().name("Three 2").username("three-2").description("3").total(2).build(),
                                                                              SimpleEntity.builder().name("Three 3").username("three-3").description("3").total(3).build());
-
-    @Autowired
-    private SimpleEntityService _service;
-
-    @Autowired
-    private SerializerService _serializer;
 }
