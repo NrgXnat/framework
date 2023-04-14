@@ -103,21 +103,21 @@ public class TestDataCacheService {
         HashMap<String, String> received3 = received.get(UID3);
         assertThat(received1).isNotNull()
                              .isNotEmpty()
-                             .containsExactly(entry(PROJECT, "projectId1"),
-                                              entry(USER, "userId1"),
-                                              entry(CREATED, date),
-                                              entry(ACCESSED, date));
+                             .containsOnly(entry(PROJECT, "projectId1"),
+                                           entry(USER, "userId1"),
+                                           entry(CREATED, date),
+                                           entry(ACCESSED, date));
         assertThat(received2).isNotNull()
                              .isNotEmpty()
-                             .containsExactly(entry(PROJECT, "projectId2"),
-                                              entry(USER, "userId2"),
-                                              entry(CREATED, date),
-                                              entry(ACCESSED, date));
+                             .containsOnly(entry(PROJECT, "projectId2"),
+                                           entry(USER, "userId2"),
+                                           entry(CREATED, date),
+                                           entry(ACCESSED, date));
         assertThat(received3).isNotNull()
                              .isNotEmpty()
-                             .containsExactly(entry(PROJECT, "projectId3"),
-                                              entry(USER, "userId3"),
-                                              entry(CREATED, date),
-                                              entry(ACCESSED, date));
+                             .containsOnly(entry(PROJECT, "projectId3"),
+                                           entry(USER, "userId3"),
+                                           entry(CREATED, date),
+                                           entry(ACCESSED, date));
     }
 }

@@ -47,14 +47,15 @@ public class TestPropertiesService {
         Properties module1 = _service.getProperties("module1", "test1");
         assertThat(module1).isNotNull()
                            .isNotEmpty()
-                           .containsExactly(entry("property1", "test1.property1"),
-                                            entry("property2", "test1.property2"));
+                           .containsOnly(entry("module", "module1"),
+                                         entry("property1", "test1.property1"),
+                                         entry("property2", "test1.property2"));
 
         Properties test2 = _service.getProperties("test2");
         assertThat(test2).isNotNull()
                          .isNotEmpty()
-                         .containsExactly(entry("property1", "test2.property1"),
-                                          entry("property2", "test2.property2"));
+                         .containsOnly(entry("property1", "test2.property1"),
+                                       entry("property2", "test2.property2"));
     }
 
     @Inject

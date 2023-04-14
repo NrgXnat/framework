@@ -24,10 +24,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import javax.annotation.Nonnull;
 import javax.persistence.EntityManager;
 import javax.persistence.criteria.*;
+import javax.persistence.metamodel.EntityType;
 import java.io.Serializable;
 import java.util.*;
 import java.util.stream.Collectors;
 
+@SuppressWarnings("CommentedOutCode")
 @Slf4j
 public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extends AbstractParameterizedWorker<E> implements BaseHibernateDAO<E> {
     public static final String DEFAULT_CACHE_REGION = "nrg";
@@ -40,6 +42,8 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
     private final String  _cacheRegion;
 
     private SessionFactory _factory;
+    private EntityManager  _entityManager;
+    private EntityType<E>  _entityType;
 
     protected AbstractHibernateDAO() {
         this(null, null);
@@ -60,7 +64,7 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
 
         if (factory != null) {
             log.debug("Adding session factory in constructor: {}", factory.hashCode());
-            _factory = factory;
+            setSessionFactory(factory);
         }
 
         final Class<E> parameterizedType = getParameterizedType();
@@ -76,7 +80,9 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
     @Override
     public void setSessionFactory(final SessionFactory factory) {
         log.debug("Setting session factory in setter: {}", factory.hashCode());
-        _factory = factory;
+        _factory       = factory;
+        _entityManager = getEntityManager();
+        _entityType    = _entityManager.getMetamodel().entity(getParameterizedType());
     }
 
     /**
@@ -220,32 +226,37 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
     }
 
     @Override
+    @Nonnull
     public List<E> findByProperty(final String property, final Object value) {
-        QueryBuilder<E> queryBuilder = newQueryBuilder();
-        Predicate       predicate    = queryBuilder.getBuilder().equal(queryBuilder.getRoot().get(property), value);
-        if (_isAuditable) {
-            queryBuilder.getBuilder().and(predicate, queryBuilder.getBuilder().equal(queryBuilder.getRoot().get("enabled"), true));
-        }
-        return emptyToNull(getSession().createQuery(queryBuilder.getQuery()).getResultList());
+        return findByProperties(ImmutableMap.of(property, value));
     }
 
     @Override
+    @Nonnull
     public List<E> findByProperties(final Map<String, Object> properties) {
         if (_isAuditable) {
             properties.putIfAbsent("enabled", true);
         }
+        CriteriaBuilder  criteriaBuilder = _entityManager.getCriteriaBuilder();
+        CriteriaQuery<E> criteriaQuery   = criteriaBuilder.createQuery(getParameterizedType());
+        Root<E>          root            = criteriaQuery.from(_entityType);
+        criteriaQuery.select(root).where(criteriaBuilder.and(properties.entrySet().stream().map(entry -> criteriaBuilder.equal(root.get(entry.getKey()), entry.getValue())).toArray(Predicate[]::new)));
+        Query<E> query = getSession().createQuery(criteriaQuery);
+        return query.getResultList();
+        /*
         QueryBuilder<E> queryBuilder = newQueryBuilder();
         queryBuilder.and(properties);
         return emptyToNull(getSession().createQuery(queryBuilder.getQuery()).getResultList());
+        */
     }
 
     @Override
     public E findByUniqueProperty(final String property, final Object value) {
         List<E> matches = findByProperty(property, value);
-        if (matches != null && matches.size() > 1) {
+        if (matches.size() > 1) {
             throw new RuntimeException("The specified property " + property + " is not a unique constraint!");
         }
-        return matches != null ? matches.get(0) : null;
+        return matches.isEmpty() ? null : matches.get(0);
     }
 
     /**
@@ -372,11 +383,9 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
     }
 
     protected List<E> findAllImpl(boolean filterByEnabled) {
-        QueryBuilder<E> queryBuilder = newQueryBuilder();
-        if (filterByEnabled) {
-            queryBuilder.eq("enabled", true);
-        }
-        return getSession().createQuery(queryBuilder.getQuery()).getResultList();
+        return filterByEnabled
+               ? findByProperty("enabled", true)
+               : findByProperties(Collections.emptyMap());
     }
 
     @SuppressWarnings("unused")
@@ -402,12 +411,15 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
      * @return The current entity manager if available.
      */
     protected EntityManager getEntityManager() {
-        try {
-            return _factory.createEntityManager();
-        } catch (HibernateException exception) {
-            log.error("Trying to get session for parameterized type: {}", getParameterizedType(), exception);
-            throw exception;
+        if (_entityManager == null) {
+            try {
+                _entityManager = _factory.createEntityManager();
+            } catch (HibernateException exception) {
+                log.error("Trying to get session for parameterized type: {}", getParameterizedType(), exception);
+                throw exception;
+            }
         }
+        return _entityManager;
     }
 
     /**
@@ -470,6 +482,7 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
      *
      * @return Returns the list if it's not null and contains at least one item, <b>null</b> otherwise.
      */
+    @SuppressWarnings("unused")
     protected List<E> emptyToNull(final List<E> list) {
         return isEmpty(list) ? null : list;
     }

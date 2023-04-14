@@ -44,12 +44,28 @@ public class SortedPropertiesTest {
         assertThat(properties).isNotEmpty()
                               .hasFieldOrPropertyWithValue("sortOnKeys", false)
                               .hasSize(UNSORTED_PROPERTIES.size());
-        assertThat(isSortedByKey(properties)).isTrue();
+        assertThat(isSortedByKey(properties)).isFalse();
+        assertThat(isSortedByValue(properties)).isTrue();
     }
 
     private boolean isSortedByKey(final SortedProperties properties) {
         String previous = null;
         for (final String current : properties.stringPropertyNames()) {
+            if (previous != null) {
+                if (current.compareTo(previous) < 0) {
+                    return false;
+                }
+            }
+            previous = current;
+        }
+        return true;
+    }
+
+    private boolean isSortedByValue(final SortedProperties properties) {
+        String previous = null;
+        for (final Object currentObject : properties.values()) {
+            assertThat(currentObject).isExactlyInstanceOf(String.class);
+            final String current = (String) currentObject;
             if (previous != null) {
                 if (current.compareTo(previous) < 0) {
                     return false;

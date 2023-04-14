@@ -11,13 +11,12 @@ package org.nrg.framework.test;
 
 import org.h2.Driver;
 import org.hibernate.SessionFactory;
-import org.hibernate.boot.model.naming.ImplicitNamingStrategy;
 import org.hibernate.boot.model.naming.ImplicitNamingStrategyLegacyHbmImpl;
 import org.hibernate.boot.model.naming.PhysicalNamingStrategy;
 import org.nrg.framework.orm.DatabaseHelper;
 import org.nrg.framework.orm.hibernate.AggregatedAnnotationSessionFactoryBean;
 import org.nrg.framework.orm.hibernate.HibernateEntityPackageList;
-import org.nrg.framework.orm.hibernate.PrefixedImplicitNamingStrategy;
+import org.nrg.framework.orm.hibernate.PrefixedPhysicalNamingStrategy;
 import org.springframework.beans.factory.FactoryBean;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -34,7 +33,6 @@ import org.springframework.transaction.support.ResourceTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import javax.persistence.EntityManager;
-import javax.persistence.EntityManagerFactory;
 import javax.sql.DataSource;
 import java.util.List;
 import java.util.Properties;
@@ -58,8 +56,8 @@ public class OrmTestConfiguration {
     }
 
     @Bean
-    public PhysicalNamingStrategy namingStrategy() {
-        return new PrefixedImplicitNamingStrategy("xhbm");
+    public PhysicalNamingStrategy physicalNamingStrategy() {
+        return new PrefixedPhysicalNamingStrategy("xhbm");
     }
 
     @Bean
@@ -68,7 +66,7 @@ public class OrmTestConfiguration {
         // Note: if MODE=PostgreSQL is in the URL, the dialect must be a PostgreSQL dialect or some operations will fail.
         properties.setProperty("hibernate.dialect", "org.hibernate.dialect.PostgreSQL9Dialect");
         properties.setProperty("hibernate.hbm2ddl.auto", "create-drop");
-        properties.setProperty("hibernate.show_sql", "false");
+        properties.setProperty("hibernate.show_sql", "true");
         properties.setProperty("hibernate.cache.use_second_level_cache", "true");
         properties.setProperty("hibernate.cache.use_query_cache", "true");
         properties.setProperty("hibernate.cache.region.factory_class", "org.hibernate.cache.jcache.internal.JCacheRegionFactory");
@@ -82,7 +80,7 @@ public class OrmTestConfiguration {
     @Bean
     public FactoryBean<SessionFactory> sessionFactory(final DataSource dataSource,
                                                       @Qualifier("hibernateProperties") final Properties properties,
-                                                      final PhysicalNamingStrategy namingStrategy,
+                                                      final PhysicalNamingStrategy physicalNamingStrategy,
                                                       @Autowired(required = false) final List<HibernateEntityPackageList> packageLists) {
         final AggregatedAnnotationSessionFactoryBean bean = new AggregatedAnnotationSessionFactoryBean();
         bean.setEntityPackageLists(packageLists);
@@ -90,7 +88,7 @@ public class OrmTestConfiguration {
         bean.setDataSource(dataSource);
         bean.setHibernateProperties(properties);
         bean.setImplicitNamingStrategy(new ImplicitNamingStrategyLegacyHbmImpl());
-        bean.setPhysicalNamingStrategy(namingStrategy);
+        bean.setPhysicalNamingStrategy(physicalNamingStrategy);
         return bean;
     }
 

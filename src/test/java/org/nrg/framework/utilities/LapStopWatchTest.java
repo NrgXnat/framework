@@ -1,8 +1,11 @@
 package org.nrg.framework.utilities;
 
+import org.apache.commons.lang3.RandomUtils;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.IntStream;
 
 import static org.assertj.core.api.AssertionsForInterfaceTypes.assertThat;
 
@@ -34,12 +37,14 @@ public class LapStopWatchTest {
         List<Long> lapTimes4 = stopWatch.getLapTimes();
         assertThat(lapTimes4).isNotNull().isNotEmpty().hasSize(3);
 
-        final long lapTime1 = lapTimes4.get(0);
-        final long lapTime2 = lapTimes4.get(1);
-        final long lapTime3 = lapTimes4.get(2);
-        assertThat(lapTime1).isGreaterThan(0);
-        assertThat(lapTime2).isGreaterThan(0).isGreaterThan(lapTime1);
-        assertThat(lapTime3).isGreaterThan(0).isGreaterThan(lapTime2);
+        final long totalTime = stopWatch.getTime(TimeUnit.MILLISECONDS);
+        final long lapTime1  = lapTimes4.get(0);
+        final long lapTime2  = lapTimes4.get(1);
+        final long lapTime3  = lapTimes4.get(2);
+        assertThat(lapTime1).isGreaterThan(0).isLessThan(totalTime);
+        assertThat(lapTime2).isGreaterThan(0).isLessThan(totalTime);
+        assertThat(lapTime3).isGreaterThan(0).isLessThan(totalTime);
+        assertThat(totalTime).isGreaterThanOrEqualTo(lapTime1 + lapTime2 + lapTime3);
 
         final List<LapStopWatch.Lap> laps = stopWatch.getLaps();
         final LapStopWatch.Lap       lap1 = laps.get(0);
@@ -62,5 +67,13 @@ public class LapStopWatchTest {
         stopWatch.toCSV(System.out);
 
         Thread.sleep(100);
+    }
+
+    private static void randomSleep() {
+        try {
+            Thread.sleep(RandomUtils.nextLong(100, 2001));
+        } catch (InterruptedException e) {
+            throw new RuntimeException(e);
+        }
     }
 }

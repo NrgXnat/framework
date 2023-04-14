@@ -21,6 +21,7 @@ import org.springframework.test.context.junit.jupiter.SpringExtension;
 import javax.inject.Inject;
 import javax.sql.DataSource;
 import java.sql.SQLException;
+import java.sql.Timestamp;
 import java.util.Date;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -42,7 +43,7 @@ public class AuditableEntityTests {
 
     public static final String FIELD_1 = "Field 1";
     public static final int    FIELD_2 = 321;
-    public static final Date   FIELD_3 = new Date();
+    public static final Date   FIELD_3 = new Timestamp(new Date().getTime());
 
     @BeforeEach
     public void clearEntities() throws SQLException {

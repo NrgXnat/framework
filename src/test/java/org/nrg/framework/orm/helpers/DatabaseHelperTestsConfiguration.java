@@ -5,7 +5,7 @@ import org.hibernate.boot.model.naming.ImplicitNamingStrategyLegacyHbmImpl;
 import org.hibernate.boot.model.naming.PhysicalNamingStrategy;
 import org.nrg.framework.orm.DatabaseHelper;
 import org.nrg.framework.orm.hibernate.AggregatedAnnotationSessionFactoryBean;
-import org.nrg.framework.orm.hibernate.PrefixedImplicitNamingStrategy;
+import org.nrg.framework.orm.hibernate.PrefixedPhysicalNamingStrategy;
 import org.nrg.framework.test.OrmTestConfiguration;
 import org.postgresql.Driver;
 import org.springframework.beans.factory.FactoryBean;
@@ -41,8 +41,8 @@ public class DatabaseHelperTestsConfiguration {
     }
 
     @Bean
-    public PhysicalNamingStrategy namingStrategy() {
-        return new PrefixedImplicitNamingStrategy("xhbm");
+    public PhysicalNamingStrategy physicalNamingStrategy() {
+        return new PrefixedPhysicalNamingStrategy("xhbm");
     }
 
     @Bean
@@ -64,12 +64,12 @@ public class DatabaseHelperTestsConfiguration {
     @Bean
     public FactoryBean<SessionFactory> sessionFactory(final DataSource dataSource,
                                                       @Qualifier("hibernateProperties") final Properties properties,
-                                                      final PhysicalNamingStrategy namingStrategy) {
+                                                      final PhysicalNamingStrategy physicalNamingStrategy) {
         final AggregatedAnnotationSessionFactoryBean bean = new AggregatedAnnotationSessionFactoryBean();
         bean.setDataSource(dataSource);
         bean.setHibernateProperties(properties);
         bean.setImplicitNamingStrategy(new ImplicitNamingStrategyLegacyHbmImpl());
-        bean.setPhysicalNamingStrategy(namingStrategy);
+        bean.setPhysicalNamingStrategy(physicalNamingStrategy);
         return bean;
     }
 

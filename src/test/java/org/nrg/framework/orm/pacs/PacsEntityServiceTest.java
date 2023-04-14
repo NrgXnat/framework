@@ -10,6 +10,7 @@
 package org.nrg.framework.orm.pacs;
 
 import com.google.common.collect.ImmutableMap;
+import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.test.context.ContextConfiguration;
@@ -25,6 +26,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 @ExtendWith(SpringExtension.class)
 @ContextConfiguration(classes = PacsEntityServiceTestConfiguration.class)
 @Transactional
+@Slf4j
 public class PacsEntityServiceTest {
     public static final String AE_TITLE            = "TIP-DEV-PACS";
     public static final String HOST                = "10.28.16.215";
@@ -38,6 +40,8 @@ public class PacsEntityServiceTest {
             final Pacs entity = pacsEntityService.newEntity();
             entity.setAeTitle("testNullPacs");
             pacsEntityService.create(entity);
+            final Pacs retrieved = pacsEntityService.findByAeTitle("testNullPacs");
+            log.info("Retrieved PACS entry with ID {}, AE title {}, storage port {}, and Q/R port {}", retrieved.getId(), retrieved.getAeTitle(), retrieved.getStoragePort(), retrieved.getQueryRetrievePort());
         });
     }
 

@@ -14,12 +14,12 @@ import lombok.Builder;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.Cache;
 import org.hibernate.annotations.CacheConcurrencyStrategy;
+import org.hibernate.validator.constraints.NotBlank;
 import org.nrg.framework.orm.hibernate.AbstractHibernateEntity;
 
 import javax.persistence.Entity;
 import javax.persistence.Table;
 import javax.persistence.UniqueConstraint;
-import javax.validation.constraints.NotEmpty;
 import javax.validation.constraints.NotNull;
 import javax.validation.constraints.Size;
 import java.util.Date;
@@ -53,7 +53,7 @@ public class SimpleEntity extends AbstractHibernateEntity {
         }
     }
 
-    @NotEmpty
+    @NotBlank
     @Size(max = 100)
     public String getName() {
         return _name;
@@ -63,7 +63,7 @@ public class SimpleEntity extends AbstractHibernateEntity {
         _name = name;
     }
 
-    @NotEmpty
+    @NotBlank
     @Size(max = 100)
     public String getUsername() {
         return _username;
@@ -73,7 +73,7 @@ public class SimpleEntity extends AbstractHibernateEntity {
         _username = username;
     }
 
-    @NotEmpty
+    @NotBlank
     @Size(max = 100)
     public String getDescription() {
         return _description;
@@ -83,6 +83,7 @@ public class SimpleEntity extends AbstractHibernateEntity {
         _description = description;
     }
 
+    @SuppressWarnings("unused")
     @NotNull
     public Integer getTotal() {
         return _total;

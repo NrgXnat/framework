@@ -22,6 +22,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.nrg.framework.ajax.hibernate.HibernateFilter;
 import org.nrg.framework.services.SerializerService;
 import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 import org.springframework.transaction.annotation.Transactional;
@@ -37,7 +38,6 @@ import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@SuppressWarnings("CommentedOutCode")
 @ExtendWith(SpringExtension.class)
 @ContextConfiguration(classes = SimpleEntityServiceTestConfiguration.class)
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
@@ -46,9 +46,10 @@ public class SimpleEntityServiceTest {
     private final SimpleEntityService _service;
     private final SerializerService   _serializer;
 
+    @Autowired
     public SimpleEntityServiceTest(final SimpleEntityService service, final SerializerService serializer) {
-        _service        = service;
-        _serializer     = serializer;
+        _service    = service;
+        _serializer = serializer;
     }
 
     @Test
