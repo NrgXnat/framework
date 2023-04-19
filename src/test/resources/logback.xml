@@ -19,11 +19,11 @@
             <pattern>%d [%t] %-5p %class.%method:%line - %m%n</pattern>
         </encoder>
     </appender>
-    <root level="DEBUG">
+    <root level="WARN">
         <appender-ref ref="console"/>
         <appender-ref ref="framework"/>
     </root>
-    <logger name="org.hibernate" additivity="false" level="DEBUG">
+    <logger name="org.hibernate" additivity="false" level="WARN">
         <appender-ref ref="console"/>
         <appender-ref ref="hibernate"/>
     </logger>

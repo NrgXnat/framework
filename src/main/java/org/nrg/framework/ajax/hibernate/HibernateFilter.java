@@ -3,23 +3,23 @@ package org.nrg.framework.ajax.hibernate;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonValue;
-import lombok.AllArgsConstructor;
-import lombok.Builder;
-import lombok.Data;
-import lombok.EqualsAndHashCode;
-import lombok.NoArgsConstructor;
+import lombok.*;
 import lombok.experimental.SuperBuilder;
+import org.hibernate.InvalidMappingException;
 import org.nrg.framework.ajax.Filter;
 import org.nrg.framework.ajax.sql.NumericFilter;
 import org.nrg.framework.ajax.sql.StringFilter;
 import org.nrg.framework.ajax.sql.TimestampFilter;
 import org.nrg.framework.orm.hibernate.AbstractHibernateDAO;
 import org.nrg.framework.orm.hibernate.BaseHibernateEntity;
-import org.nrg.framework.orm.hibernate.QueryBuilder;
 
+import javax.persistence.criteria.CriteriaBuilder;
+import javax.persistence.criteria.Expression;
 import javax.persistence.criteria.Predicate;
+import javax.persistence.criteria.Root;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Date;
 import java.util.List;
 
 /**
@@ -53,21 +53,21 @@ public class HibernateFilter extends Filter {
     private final List<HibernateFilter> orFilters  = new ArrayList<>();
 
     @JsonIgnore
-    public <E extends BaseHibernateEntity> Predicate makeCriterion(QueryBuilder<E> builder, String property) {
+    public <E extends BaseHibernateEntity> Predicate makeCriterion(CriteriaBuilder criteriaBuilder, Root<E> root, String property) {
         Predicate predicate = null;
         if (!orFilters.isEmpty()) {
-            Predicate[] subCriteria = getSubCriteria(orFilters, builder, property);
-            predicate = builder.or(subCriteria);
+            predicate = criteriaBuilder.or(getSubCriteria(orFilters, criteriaBuilder, root, property));
         }
         if (!andFilters.isEmpty()) {
-            Predicate[] subCriteria = getSubCriteria(andFilters, builder, property);
+            Predicate[] subCriteria = getSubCriteria(andFilters, criteriaBuilder, root, property);
             predicate = predicate != null
-                        ? builder.and(builder.and(subCriteria), predicate)
-                        : builder.and(subCriteria);
+                        ? criteriaBuilder.and(criteriaBuilder.and(subCriteria), predicate)
+                        : criteriaBuilder.and(subCriteria);
         }
         if (predicate != null) {
             return predicate;
         }
+        Class<?> propertyType = root.getModel().getAttribute(property).getJavaType();
         switch (operator) {
             case EQ:
             case NE:
@@ -75,13 +75,13 @@ public class HibernateFilter extends Filter {
             case GT:
             case LE:
             case GE:
-                value = handleLongType(value, builder.getJavaType(property));
+                value = handleLongType(value, propertyType);
                 break;
             case IN:
-                values = Arrays.stream(values).map(value1 -> handleLongType(value1, builder.getJavaType(property))).toArray();
+                values = Arrays.stream(values).map(value1 -> handleLongType(value1, propertyType)).toArray();
             case BETWEEN:
-                lo = handleLongType(lo, builder.getJavaType(property));
-                hi = handleLongType(hi, builder.getJavaType(property));
+                lo = handleLongType(lo, propertyType);
+                hi = handleLongType(hi, propertyType);
                 break;
             case ILIKE:
             case LIKE:
@@ -91,45 +91,59 @@ public class HibernateFilter extends Filter {
                 }
                 break;
         }
+        Expression<?> expression = root.get(property);
         switch (operator) {
             case EQ:
-                predicate = builder.eq(property, value);
+                predicate = criteriaBuilder.equal(expression, value);
                 break;
             case NE:
-                predicate = builder.ne(property, value);
+                predicate = criteriaBuilder.notEqual(expression, value);
                 break;
             case LT:
-                predicate = builder.lt(property, value);
+                predicate = criteriaBuilder.lt(expression.as(Number.class), (Number) value);
                 break;
             case GT:
-                predicate = builder.gt(property, value);
+                predicate = criteriaBuilder.gt(expression.as(Number.class), (Number) value);
                 break;
             case LE:
-                predicate = builder.le(property, value);
+                predicate = criteriaBuilder.le(expression.as(Number.class), (Number) value);
                 break;
             case GE:
-                predicate = builder.ge(property, value);
+                predicate = criteriaBuilder.ge(expression.as(Number.class), (Number) value);
                 break;
             case IN:
-                predicate = builder.in(property, values);
+                predicate = criteriaBuilder.in(expression).in(values);
                 break;
             case BETWEEN:
-                predicate = builder.between(property, lo, hi);
+                Class<?> javaType = expression.getJavaType();
+                if (Integer.class.isAssignableFrom(javaType)) {
+                    predicate = criteriaBuilder.between(expression.as(Integer.class), (int) lo, (int) hi);
+                } else if (Long.class.isAssignableFrom(javaType)) {
+                    predicate = criteriaBuilder.between(expression.as(Long.class), (long) lo, (long) hi);
+                } else if (Float.class.isAssignableFrom(javaType)) {
+                    predicate = criteriaBuilder.between(expression.as(Float.class), (float) lo, (float) hi);
+                } else if (Double.class.isAssignableFrom(javaType)) {
+                    predicate = criteriaBuilder.between(expression.as(Double.class), (double) lo, (double) hi);
+                } else if (Date.class.isAssignableFrom(javaType)) {
+                    predicate = criteriaBuilder.between(expression.as(Date.class), (Date) lo, (Date) hi);
+                } else {
+                    throw new InvalidMappingException("The property \"" + property + "\"'s type " + javaType.getName() + " does not match the type (" + lo.getClass().getName() + ") of the lower and upper bounds", root.getModel().getName(), property);
+                }
                 break;
             case LIKE:
-                predicate = builder.like(property, (String) value);
+                predicate = criteriaBuilder.like(expression.as(String.class), (String) value);
                 break;
             case ILIKE:
             default:
-                predicate = builder.ilike(property, (String) value);
+                predicate = criteriaBuilder.like(criteriaBuilder.upper(expression.as(String.class)), (String) value);
                 break;
         }
-        return not ? builder.not(predicate) : predicate;
+        return not ? criteriaBuilder.not(predicate) : predicate;
     }
 
-    private <E extends BaseHibernateEntity> Predicate[] getSubCriteria(List<HibernateFilter> filters, QueryBuilder<E> builder, String property) {
+    private <E extends BaseHibernateEntity> Predicate[] getSubCriteria(List<HibernateFilter> filters, CriteriaBuilder builder, Root<E> root, String property) {
         return filters.stream()
-                      .map(f -> f.makeCriterion(builder, property))
+                      .map(f -> f.makeCriterion(builder, root, property))
                       .toArray(Predicate[]::new);
     }
 

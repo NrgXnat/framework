@@ -1,32 +1,28 @@
 package org.nrg.framework.ajax.hibernate;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
 import org.apache.commons.collections.MapUtils;
+import org.apache.commons.lang3.tuple.Pair;
 import org.nrg.framework.ajax.PaginatedRequest;
-import org.nrg.framework.orm.hibernate.QueryBuilder;
 
 import javax.annotation.Nonnull;
-import javax.persistence.criteria.Expression;
-import javax.persistence.criteria.Order;
 import java.util.AbstractMap;
-import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 @SuperBuilder(toBuilder = true)
 public abstract class HibernatePaginatedRequest extends PaginatedRequest {
-    private final QueryBuilder<?> _queryBuilder;
-
-    protected HibernatePaginatedRequest(final QueryBuilder<?> queryBuilder) {
-        _queryBuilder = queryBuilder;
-    }
-
     public boolean hasFilters() {
         return !MapUtils.isEmpty(filtersMap);
     }
 
+    @JsonIgnore
     @Nonnull
-    public List<Expression<?>> getCriterion() {
+    public Map<String, HibernateFilter> getCriterion() {
         final Map<String, HibernateFilter> filters = filtersMap.entrySet()
                                                                .stream()
                                                                .filter(entry -> HibernateFilter.class.isAssignableFrom(entry.getValue().getClass()))
@@ -36,10 +32,10 @@ public abstract class HibernatePaginatedRequest extends PaginatedRequest {
             throw new RuntimeException("Invalid filter");
         }
 
-        return filters.entrySet().stream().map(entry -> entry.getValue().makeCriterion(_queryBuilder, entry.getKey())).collect(Collectors.toList());
+        return filters;
     }
 
-    public Order getOrder() {
-        return _queryBuilder.getOrder(getSortDir(), getSortColumn());
+    public Pair<SortDir, String> getOrder() {
+        return Pair.of(getSortDir(), getSortColumn());
     }
 }

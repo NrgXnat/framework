@@ -27,16 +27,25 @@ import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 import org.springframework.transaction.annotation.Transactional;
 
+import javax.validation.ConstraintViolationException;
 import java.io.IOException;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.Date;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 @ExtendWith(SpringExtension.class)
 @ContextConfiguration(classes = SimpleEntityServiceTestConfiguration.class)
@@ -54,14 +63,16 @@ public class SimpleEntityServiceTest {
 
     @Test
     public void testNullSimpleEntity() {
-        final SimpleEntity entity = _service.newEntity();
-        entity.setName(NULL_NAME);
-        _service.create(entity);
+        assertThrows(ConstraintViolationException.class, () -> {
+            final SimpleEntity entity = _service.newEntity();
+            entity.setName(NULL_NAME);
+            _service.create(entity);
+        });
     }
 
     @Test
     public void testPaginatedRequestPropertiesPopulated() {
-        final SimpleEntityPaginatedRequest fromConstructor = new SimpleEntityPaginatedRequest(_service.newQueryBuilder());
+        final SimpleEntityPaginatedRequest fromConstructor = new SimpleEntityPaginatedRequest();
         fromConstructor.setSortColumn("description");
         fromConstructor.setSortDir(PaginatedRequest.SortDir.ASC);
 
@@ -88,7 +99,7 @@ public class SimpleEntityServiceTest {
         final List<SimpleEntity> entities = SORTABLES.stream().map(_service::create).collect(Collectors.toList());
         assertThat(entities).isNotNull().isNotEmpty().hasSize(SORTABLES.size());
 
-        final SimpleEntityPaginatedRequest request = SimpleEntityPaginatedRequest.builder().pageSize(3).sortBy(Pair.of("description", PaginatedRequest.SortDir.ASC)).sortBy(Pair.of("total", PaginatedRequest.SortDir.DESC)).build();
+        final SimpleEntityPaginatedRequest request = SimpleEntityPaginatedRequest.builder().pageSize(3).sortBy(Pair.of(PaginatedRequest.SortDir.ASC, "description")).sortBy(Pair.of(PaginatedRequest.SortDir.DESC, "total")).build();
 
         final List<SimpleEntity> page1 = _service.getPaginated(request);
         request.setPageNumber(2);
@@ -149,15 +160,15 @@ public class SimpleEntityServiceTest {
         assertThat(evenEntities).isNotNull().isNotEmpty().hasSize(50);
         assertThat(first50Entities).isNotNull().isNotEmpty().hasSize(50);
 
-        final SimpleEntityPaginatedRequest request1 = new SimpleEntityPaginatedRequest(_service.newQueryBuilder());
+        final SimpleEntityPaginatedRequest request1 = new SimpleEntityPaginatedRequest();
         request1.setPageSize(10);
         request1.setPageNumber(1);
         request1.setFiltersMap(ImmutableMap.of("username", HibernateFilter.builder().operator(HibernateFilter.Operator.LIKE).value("simple%").build()));
-        final SimpleEntityPaginatedRequest request2 = new SimpleEntityPaginatedRequest(_service.newQueryBuilder());
+        final SimpleEntityPaginatedRequest request2 = new SimpleEntityPaginatedRequest();
         request2.setPageSize(10);
         request2.setPageNumber(1);
         request2.setFiltersMap(ImmutableMap.of("description", HibernateFilter.builder().operator(HibernateFilter.Operator.EQ).value("even").build()));
-        final SimpleEntityPaginatedRequest request3 = new SimpleEntityPaginatedRequest(_service.newQueryBuilder());
+        final SimpleEntityPaginatedRequest request3 = new SimpleEntityPaginatedRequest();
         request3.setPageSize(10);
         request3.setPageNumber(1);
         request3.setSortDir(PaginatedRequest.SortDir.ASC);
@@ -205,7 +216,6 @@ public class SimpleEntityServiceTest {
     @Disabled("Support for JSON types across PostgreSQL and H2 doesn't work properly with the current way of configuring json and jsonb columns: see https://github.com/vladmihalcea/hibernate-types/issues/179 for info on possible fixes")
     public void testAttributes() {
         final SimpleEntity entity = buildTestSimpleEntity();
-        // entity.setAttributes(_serializer.deserializeJson(JSON));
         _service.create(entity);
         final SimpleEntity retrieved = _service.findByName(DEFAULT_NAME);
         assertThat(retrieved).isNotNull()
@@ -213,11 +223,6 @@ public class SimpleEntityServiceTest {
                              .hasFieldOrPropertyWithValue("description", DESCRIPTION)
                              .hasFieldOrPropertyWithValue("total", TOTAL)
                              .hasFieldOrProperty("attributes");
-        /*
-         final JsonNode            attributes = retrieved.getAttributes();
-         final Map<String, String> map        = _serializer.getObjectMapper().convertValue(attributes, TYPE_REF_MAP_STRING_STRING);
-         assertThat(map).isNotNull().hasSize(3).containsOnlyKeys("1", "2", "3").containsEntry("1", "one").containsEntry("2", "two").containsEntry("3", "three");
-        */
     }
 
     private String toJson(final PaginatedRequest request) {
@@ -277,7 +282,6 @@ public class SimpleEntityServiceTest {
     private static final String     NULL_NAME        = "testNullSimpleEntity";
     private static final String     FOO_NAME         = "FOO";
     private static final List<Long> USED_DATES       = new ArrayList<>();
-    // private static final String JSON         = "{\"1\": \"one\", \"2\": \"two\", \"3\": \"three\"}";
 
     private static final List<String>       PREFIXES         = Arrays.asList("one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten");
     private static final int                ITEMS_PER_PREFIX = 100;

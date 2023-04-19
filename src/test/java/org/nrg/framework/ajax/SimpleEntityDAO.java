@@ -10,6 +10,7 @@
 package org.nrg.framework.ajax;
 
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.tuple.Pair;
 import org.nrg.framework.ajax.hibernate.HibernateFilter;
 import org.nrg.framework.orm.hibernate.AbstractHibernateDAO;
 import org.springframework.stereotype.Repository;
@@ -26,7 +27,7 @@ public class SimpleEntityDAO extends AbstractHibernateDAO<SimpleEntity> {
     }
 
     public List<SimpleEntity> findAllOrderedByTimestamp(final @Nonnull SimpleEntityPaginatedRequest request) {
-        return findPaginated(request.toBuilder().clearSortBys().sortColumn("timestamp").sortDir(PaginatedRequest.SortDir.ASC).build());
+        return findPaginated(request.toBuilder().sortBy(Pair.of(PaginatedRequest.SortDir.ASC, "timestamp")).sortBy(Pair.of(PaginatedRequest.SortDir.ASC, "id")).build());
     }
 
     public List<SimpleEntity> findAllByUsername(final String username) {

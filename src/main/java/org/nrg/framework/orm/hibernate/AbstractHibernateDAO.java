@@ -11,11 +11,19 @@ package org.nrg.framework.orm.hibernate;
 
 import com.google.common.collect.ImmutableMap;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.tuple.Pair;
 import org.apache.commons.text.StringSubstitutor;
-import org.hibernate.*;
+import org.hibernate.Hibernate;
+import org.hibernate.HibernateException;
+import org.hibernate.LockOptions;
+import org.hibernate.NonUniqueObjectException;
+import org.hibernate.Session;
+import org.hibernate.SessionFactory;
 import org.hibernate.envers.AuditReader;
 import org.hibernate.envers.AuditReaderFactory;
 import org.hibernate.query.Query;
+import org.nrg.framework.ajax.PaginatedRequest;
+import org.nrg.framework.ajax.hibernate.HibernateFilter;
 import org.nrg.framework.ajax.hibernate.HibernatePaginatedRequest;
 import org.nrg.framework.generics.AbstractParameterizedWorker;
 import org.nrg.framework.generics.GenericUtils;
@@ -23,10 +31,20 @@ import org.springframework.beans.factory.annotation.Autowired;
 
 import javax.annotation.Nonnull;
 import javax.persistence.EntityManager;
-import javax.persistence.criteria.*;
+import javax.persistence.criteria.CriteriaBuilder;
+import javax.persistence.criteria.CriteriaQuery;
+import javax.persistence.criteria.Expression;
+import javax.persistence.criteria.Predicate;
+import javax.persistence.criteria.Root;
 import javax.persistence.metamodel.EntityType;
 import java.io.Serializable;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 @SuppressWarnings("CommentedOutCode")
@@ -167,28 +185,53 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
      */
     @Override
     public List<E> findPaginated(final HibernatePaginatedRequest paginatedRequest) {
-        final QueryBuilder<E> builder = newQueryBuilder();
+        CriteriaBuilder  criteriaBuilder = _entityManager.getCriteriaBuilder();
+        CriteriaQuery<E> criteriaQuery   = criteriaBuilder.createQuery(getParameterizedType());
+        Root<E>          root            = criteriaQuery.from(_entityType);
+
+        criteriaQuery.select(root);
+
+        List<Predicate> predicates = new ArrayList<>();
         if (paginatedRequest.hasFilters()) {
-            List<Expression<?>> expressions = paginatedRequest.getCriterion();
-            log.debug("Found {} expressions", expressions.size());
+            Map<String, HibernateFilter> expressions = paginatedRequest.getCriterion();
+            log.debug("Found {} filters", expressions.size());
+            expressions.forEach((property, filter) -> predicates.add(filter.makeCriterion(criteriaBuilder, root, property)));
         }
 
         if (_isAuditable) {
-            builder.getBuilder().equal(builder.getRoot().get("enabled"), true);
+            predicates.add(criteriaBuilder.equal(root.get("enabled"), true));
+        }
+
+        if (predicates.size() == 1) {
+            criteriaQuery.where(predicates.get(0));
+        } else if (predicates.size() > 1) {
+            criteriaQuery.where(criteriaBuilder.and(predicates.toArray(new Predicate[0])));
         }
 
         if (paginatedRequest.getSortBys().isEmpty()) {
-            builder.getQuery().orderBy(paginatedRequest.getOrder());
+            Pair<PaginatedRequest.SortDir, String> order      = paginatedRequest.getOrder();
+            Expression<Object>                     sortColumn = root.get(order.getValue());
+            criteriaQuery.orderBy(order.getKey() == PaginatedRequest.SortDir.ASC
+                                  ? criteriaBuilder.asc(sortColumn)
+                                  : criteriaBuilder.desc(sortColumn));
         } else {
-            builder.getQuery().orderBy(paginatedRequest.getSortBys()
-                                                       .stream()
-                                                       .map(pair -> builder.getOrder(pair.getValue(), pair.getKey()))
-                                                       .collect(Collectors.toList()));
+            criteriaQuery.orderBy(paginatedRequest.getSortBys()
+                                                  .stream()
+                                                  .map(pair -> pair.getKey() == PaginatedRequest.SortDir.ASC
+                                                               ? criteriaBuilder.asc(root.get(pair.getValue()))
+                                                               : criteriaBuilder.desc(root.get(pair.getValue())))
+                                                  .collect(Collectors.toList()));
         }
 
-        final Query<E> query = getSession().createQuery(builder.getQuery());
-        query.setFirstResult(paginatedRequest.getOffset());
-        query.setFetchSize(paginatedRequest.getPageSize());
+        final Query<E> query    = getSession().createQuery(criteriaQuery);
+        final int      offset   = paginatedRequest.getOffset();
+        final int      pageSize = paginatedRequest.getPageSize();
+        if (offset > 0) {
+            query.setFirstResult(offset);
+        }
+        if (pageSize > 0) {
+            query.setMaxResults(pageSize);
+        }
         return query.getResultList();
     }
 
@@ -234,6 +277,12 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
     @Override
     @Nonnull
     public List<E> findByProperties(final Map<String, Object> properties) {
+        return findByProperties(properties, 0, 0);
+    }
+
+    @Override
+    @Nonnull
+    public List<E> findByProperties(final Map<String, Object> properties, int offset, int pageSize) {
         if (_isAuditable) {
             properties.putIfAbsent("enabled", true);
         }
@@ -242,6 +291,12 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
         Root<E>          root            = criteriaQuery.from(_entityType);
         criteriaQuery.select(root).where(criteriaBuilder.and(properties.entrySet().stream().map(entry -> criteriaBuilder.equal(root.get(entry.getKey()), entry.getValue())).toArray(Predicate[]::new)));
         Query<E> query = getSession().createQuery(criteriaQuery);
+        if (offset != 0) {
+            query.setFirstResult(offset);
+        }
+        if (pageSize != 0) {
+            query.setMaxResults(pageSize);
+        }
         return query.getResultList();
         /*
         QueryBuilder<E> queryBuilder = newQueryBuilder();

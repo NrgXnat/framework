@@ -42,13 +42,12 @@ public interface BaseHibernateDAO<E extends BaseHibernateEntity> {
 
     long countAllEnabled();
 
-    @SuppressWarnings("unchecked")
     List<E> findByProperty(String property, Object value);
 
-    @SuppressWarnings("unchecked")
     List<E> findByProperties(Map<String, Object> properties);
 
-    @SuppressWarnings("unchecked")
+    List<E> findByProperties(Map<String, Object> properties, int offset, int pageSize);
+
     E findByUniqueProperty(String property, Object value);
 
     E findById(long id);
@@ -81,7 +80,7 @@ public interface BaseHibernateDAO<E extends BaseHibernateEntity> {
      * @deprecated Auditable entities should be transitioned to use the Hibernate Envers @Audited annotation.
      */
     @Deprecated
-    @SuppressWarnings({"unused", "deprecation"})
+    @SuppressWarnings({"unused"})
     List<E> findAllByExample(E exampleInstance, String[] excludeProperty);
 
     /**
@@ -121,7 +120,7 @@ public interface BaseHibernateDAO<E extends BaseHibernateEntity> {
      * Gets a list of the available revisions for the entity with the specified ID. These
      * revision numbers can be used when calling {@link #getRevision(long, Number)}.
      *
-     * @param id       The ID of the entity to retrieve.
+     * @param id The ID of the entity to retrieve.
      *
      * @return The available revision numbers for the specified entity.
      */

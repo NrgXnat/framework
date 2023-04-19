@@ -37,13 +37,12 @@ public abstract class PaginatedRequest {
      * criteria set for those singular properties.
      *
      * @param sortBys One or more pairs of sort column and order.
-     *
      * @return A list containing one or more pairs of sort column and order.
      */
     @Nonnull
     @JsonProperty(value = "sortBys")
     @Singular
-    protected List<Pair<String, SortDir>> sortBys = new ArrayList<>();
+    protected List<Pair<SortDir, String>> sortBys = new ArrayList<>();
 
     @JsonProperty(value = "page", defaultValue = "1")
     @Builder.Default
