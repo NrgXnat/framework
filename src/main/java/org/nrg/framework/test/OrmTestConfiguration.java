@@ -9,7 +9,6 @@
 
 package org.nrg.framework.test;
 
-import org.h2.Driver;
 import org.hibernate.SessionFactory;
 import org.hibernate.boot.model.naming.ImplicitNamingStrategyLegacyHbmImpl;
 import org.hibernate.boot.model.naming.PhysicalNamingStrategy;
@@ -35,6 +34,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import javax.persistence.EntityManager;
 import javax.sql.DataSource;
+import java.sql.Driver;
 import java.util.List;
 import java.util.Properties;
 
@@ -45,14 +45,42 @@ import java.util.Properties;
 @Configuration
 @EnableTransactionManagement
 public class OrmTestConfiguration {
+    @Value("${jdbc.driver.class:org.h2.Driver}")
+    private String  _jdbcDriverClass;
+    @Value("${jdbc.url:jdbc:h2:mem:test;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE}")
+    private String  _jdbcUrl;
+    @Value("${jdbc.username:sa}")
+    private String  _jdbcUsername;
+    @Value("${jdbc.password:}")
+    private String  _jdbcPassword;
+    @Value("${hibernate.dialect:org.hibernate.dialect.H2Dialect}")
+    private String  _dialect;
+    @Value("${hibernate.hbm2ddl.auto:create-drop}")
+    private String  _hbm2ddlAuto;
+    @Value("${hibernate.show-sql:false}")
+    private boolean _showSql;
+    @Value("${hibernate.cache.use_second_level_cache:true}")
+    private boolean _useSecondLevelCache;
+    @Value("${hibernate.cache.use_query_cache:true}")
+    private boolean _useQueryCache;
+    @Value("${hibernate.cache.region.factory_class:org.hibernate.cache.jcache.internal.JCacheRegionFactory}")
+    private String  _regionFactoryClass;
+    @Value("${hibernate.javax.cache.provider:org.ehcache.jsr107.EhcacheCachingProvider}")
+    private String  _cacheProvider;
+
     @Bean
     public DataSource dataSource() {
+        final Class<? extends Driver> driverClass;
+        try {
+            driverClass = Class.forName(_jdbcDriverClass).asSubclass(Driver.class);
+        } catch (ClassNotFoundException e) {
+            throw new RuntimeException("An error occurred trying to get the driver class " + _jdbcDriverClass, e);
+        }
         final SimpleDriverDataSource dataSource = new SimpleDriverDataSource();
-        dataSource.setDriverClass(Driver.class);
-        // Note: if MODE=PostgreSQL is in the URL, the dialect must be a PostgreSQL dialect or some operations will fail.
-        dataSource.setUrl("jdbc:h2:mem:test;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE");
-        dataSource.setUsername("sa");
-        dataSource.setPassword("");
+        dataSource.setDriverClass(driverClass);
+        dataSource.setUrl(_jdbcUrl);
+        dataSource.setUsername(_jdbcUsername);
+        dataSource.setPassword(_jdbcPassword);
         return dataSource;
     }
 
@@ -64,14 +92,13 @@ public class OrmTestConfiguration {
     @Bean
     public PropertiesFactoryBean hibernateProperties() {
         final Properties properties = new Properties();
-        // Note: if MODE=PostgreSQL is in the URL, the dialect must be a PostgreSQL dialect or some operations will fail.
-        properties.setProperty("hibernate.dialect", "org.hibernate.dialect.PostgreSQL9Dialect");
-        properties.setProperty("hibernate.hbm2ddl.auto", "create-drop");
+        properties.setProperty("hibernate.dialect", _dialect);
+        properties.setProperty("hibernate.hbm2ddl.auto", _hbm2ddlAuto);
         properties.setProperty("hibernate.show_sql", Boolean.toString(_showSql));
-        properties.setProperty("hibernate.cache.use_second_level_cache", "true");
-        properties.setProperty("hibernate.cache.use_query_cache", "true");
-        properties.setProperty("hibernate.cache.region.factory_class", "org.hibernate.cache.jcache.internal.JCacheRegionFactory");
-        properties.setProperty("hibernate.javax.cache.provider", "org.ehcache.jsr107.EhcacheCachingProvider");
+        properties.setProperty("hibernate.cache.use_second_level_cache", Boolean.toString(_useSecondLevelCache));
+        properties.setProperty("hibernate.cache.use_query_cache", Boolean.toString(_useQueryCache));
+        properties.setProperty("hibernate.cache.region.factory_class", _regionFactoryClass);
+        properties.setProperty("hibernate.javax.cache.provider", _cacheProvider);
 
         final PropertiesFactoryBean bean = new PropertiesFactoryBean();
         bean.setProperties(properties);
@@ -85,7 +112,6 @@ public class OrmTestConfiguration {
                                                       @Autowired(required = false) final List<HibernateEntityPackageList> packageLists) {
         final AggregatedAnnotationSessionFactoryBean bean = new AggregatedAnnotationSessionFactoryBean();
         bean.setEntityPackageLists(packageLists);
-        // bean.setCacheRegionFactory(factory);
         bean.setDataSource(dataSource);
         bean.setHibernateProperties(properties);
         bean.setImplicitNamingStrategy(new ImplicitNamingStrategyLegacyHbmImpl());
@@ -122,8 +148,4 @@ public class OrmTestConfiguration {
     public DatabaseHelper databaseHelper(final NamedParameterJdbcTemplate template, final TransactionTemplate transactionTemplate) {
         return new DatabaseHelper(template, transactionTemplate);
     }
-
-    @Value("${hibernate.show-sql:false}")
-    private boolean _showSql;
 }
-
