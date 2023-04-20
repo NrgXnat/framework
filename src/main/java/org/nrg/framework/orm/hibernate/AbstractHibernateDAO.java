@@ -184,7 +184,7 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
      * @see BaseHibernateDAO#findPaginated(HibernatePaginatedRequest paginatedRequest)
      */
     @Override
-    public List<E> findPaginated(final HibernatePaginatedRequest paginatedRequest) {
+    public List<E> findPaginated(final HibernatePaginatedRequest request) {
         CriteriaBuilder  criteriaBuilder = _entityManager.getCriteriaBuilder();
         CriteriaQuery<E> criteriaQuery   = criteriaBuilder.createQuery(getParameterizedType());
         Root<E>          root            = criteriaQuery.from(_entityType);
@@ -192,8 +192,8 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
         criteriaQuery.select(root);
 
         List<Predicate> predicates = new ArrayList<>();
-        if (paginatedRequest.hasFilters()) {
-            Map<String, HibernateFilter> expressions = paginatedRequest.getCriterion();
+        if (request.hasFilters()) {
+            Map<String, HibernateFilter> expressions = request.getCriterion();
             log.debug("Found {} filters", expressions.size());
             expressions.forEach((property, filter) -> predicates.add(filter.makeCriterion(criteriaBuilder, root, property)));
         }
@@ -208,14 +208,14 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
             criteriaQuery.where(criteriaBuilder.and(predicates.toArray(new Predicate[0])));
         }
 
-        if (paginatedRequest.getSortBys().isEmpty()) {
-            Pair<PaginatedRequest.SortDir, String> order      = paginatedRequest.getOrder();
+        if (request.getSortBys().isEmpty()) {
+            Pair<PaginatedRequest.SortDir, String> order      = request.getOrder();
             Expression<Object>                     sortColumn = root.get(order.getValue());
             criteriaQuery.orderBy(order.getKey() == PaginatedRequest.SortDir.ASC
                                   ? criteriaBuilder.asc(sortColumn)
                                   : criteriaBuilder.desc(sortColumn));
         } else {
-            criteriaQuery.orderBy(paginatedRequest.getSortBys()
+            criteriaQuery.orderBy(request.getSortBys()
                                                   .stream()
                                                   .map(pair -> pair.getKey() == PaginatedRequest.SortDir.ASC
                                                                ? criteriaBuilder.asc(root.get(pair.getValue()))
@@ -224,8 +224,8 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
         }
 
         final Query<E> query    = getSession().createQuery(criteriaQuery);
-        final int      offset   = paginatedRequest.getOffset();
-        final int      pageSize = paginatedRequest.getPageSize();
+        final int      offset   = request.getOffset();
+        final int      pageSize = request.getPageSize();
         if (offset > 0) {
             query.setFirstResult(offset);
         }

@@ -13,7 +13,9 @@ import com.google.common.collect.ImmutableMap;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.RandomStringUtils;
+import org.apache.commons.lang3.RandomUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.compare.ComparableUtils;
 import org.apache.commons.lang3.tuple.Pair;
 import org.assertj.core.api.ObjectAssert;
 import org.junit.jupiter.api.Disabled;
@@ -31,15 +33,9 @@ import javax.validation.ConstraintViolationException;
 import java.io.IOException;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Collection;
-import java.util.Collections;
-import java.util.Date;
-import java.util.List;
-import java.util.Map;
-import java.util.Random;
+import java.util.*;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
@@ -52,6 +48,31 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
 @Slf4j
 public class SimpleEntityServiceTest {
+    private static final String             DEFAULT_NAME                   = "Simple Thing";
+    private static final String             DEFAULT_USERNAME               = "simple.thing";
+    private static final String             DESCRIPTION                    = "This is a very simple thing that we don't care about much";
+    private static final int                TOTAL                          = 1234;
+    private static final String             NULL_NAME                      = "testNullSimpleEntity";
+    private static final String             FOO_NAME                       = "FOO";
+    private static final List<Long>         USED_DATES                     = new ArrayList<>();
+    private static final Predicate<Long>    LONG_GREATER_THAN_5000         = ComparableUtils.gt(5000L);
+    private static final Predicate<Float>   FLOAT_BETWEEN_50_AND_10000     = ComparableUtils.between(-500.0f, 500.0f);
+    private static final Predicate<Double>  DOUBLE_LESS_THAN_OR_EQUAL_TO_0 = ComparableUtils.le(0.0d);
+    private static final List<String>       PREFIXES                       = Arrays.asList("one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten");
+    private static final int                ITEMS_PER_PREFIX               = 100;
+    private static final int                TOTAL_ITEMS                    = PREFIXES.size() * ITEMS_PER_PREFIX;
+    private static final List<String>       USERNAMES                      = Arrays.asList("Adyson Barrett", "Alani Bean", "Arabella Summers", "Harold Mckinney", "Hayden Wiley", "Jameson Lynn", "Jayvon Rangel", "Julie Higgins", "Reece Burns", "Rosemary Little", "Vincent Murray", "Yadira Santos");
+    private static final Random             RANDOM                         = new Random();
+    private static final List<SimpleEntity> SORTABLES                      = Arrays.asList(getSimpleEntity("One 1", "one-1", "1", 1),
+                                                                                           getSimpleEntity("One 2", "one-2", "1", 2),
+                                                                                           getSimpleEntity("One 3", "one-3", "1", 3),
+                                                                                           getSimpleEntity("Two 1", "two-1", "2", 1),
+                                                                                           getSimpleEntity("Two 2", "two-2", "2", 2),
+                                                                                           getSimpleEntity("Two 3", "two-3", "2", 3),
+                                                                                           getSimpleEntity("Three 1", "three-1", "3", 1),
+                                                                                           getSimpleEntity("Three 2", "three-2", "3", 2),
+                                                                                           getSimpleEntity("Three 3", "three-3", "3", 3));
+
     private final SimpleEntityService _service;
     private final SerializerService   _serializer;
 
@@ -88,6 +109,7 @@ public class SimpleEntityServiceTest {
         final ObjectAssert<SimpleEntityPaginatedRequest> fromBasicBuilderAssert = assertThat(fromBasicBuilder).hasFieldOrPropertyWithValue("sortColumn", "description").hasFieldOrPropertyWithValue("sortDir", PaginatedRequest.SortDir.ASC).hasFieldOrProperty("filtersMap").hasFieldOrProperty("sortBys");
         fromBasicBuilderAssert.extracting("filtersMap").isNotNull();
         fromBasicBuilderAssert.extracting("sortBys").isNotNull();
+
         final ObjectAssert<?> fromBasicBuilderCloneAssert = assertThat(fromBasicBuilder.toBuilder().build()).hasFieldOrPropertyWithValue("sortColumn", "description").hasFieldOrPropertyWithValue("sortDir", PaginatedRequest.SortDir.ASC).hasFieldOrProperty("filtersMap").hasFieldOrProperty("sortBys");
         fromBasicBuilderCloneAssert.extracting("filtersMap").isNotNull();
         fromBasicBuilderCloneAssert.extracting("filtersMap").isNotNull();
@@ -152,7 +174,17 @@ public class SimpleEntityServiceTest {
 
     @Test
     public void testPaginatedAndSerialized() {
-        final List<SimpleEntity> allEntities     = IntStream.range(1, 101).mapToObj(index -> _service.create("Simple " + index, "simple" + index, index % 2 == 0 ? "even" : "odd", index)).collect(Collectors.toList());
+        final List<SimpleEntity> allEntities = IntStream.range(1, 101)
+                                                        .mapToObj(index -> _service.create(SimpleEntity.builder()
+                                                                                                       .name("Simple " + index)
+                                                                                                       .username("simple" + index)
+                                                                                                       .description(index % 2 == 0 ? "even" : "odd")
+                                                                                                       .value(getRandomValue())
+                                                                                                       .total(index)
+                                                                                                       .price(RandomUtils.nextFloat(0.0f, 2000.0f) - 1000.f)
+                                                                                                       .warpSpeed(getRandomWarpSpeed())
+                                                                                                       .build()))
+                                                        .collect(Collectors.toList());
         final List<SimpleEntity> evenEntities    = allEntities.stream().filter(entity -> StringUtils.equals(entity.getDescription(), "even")).collect(Collectors.toList());
         final List<SimpleEntity> first50Entities = allEntities.subList(0, 50);
 
@@ -160,25 +192,29 @@ public class SimpleEntityServiceTest {
         assertThat(evenEntities).isNotNull().isNotEmpty().hasSize(50);
         assertThat(first50Entities).isNotNull().isNotEmpty().hasSize(50);
 
-        final SimpleEntityPaginatedRequest request1 = new SimpleEntityPaginatedRequest();
-        request1.setPageSize(10);
-        request1.setPageNumber(1);
-        request1.setFiltersMap(ImmutableMap.of("username", HibernateFilter.builder().operator(HibernateFilter.Operator.LIKE).value("simple%").build()));
-        final SimpleEntityPaginatedRequest request2 = new SimpleEntityPaginatedRequest();
-        request2.setPageSize(10);
-        request2.setPageNumber(1);
-        request2.setFiltersMap(ImmutableMap.of("description", HibernateFilter.builder().operator(HibernateFilter.Operator.EQ).value("even").build()));
-        final SimpleEntityPaginatedRequest request3 = new SimpleEntityPaginatedRequest();
-        request3.setPageSize(10);
-        request3.setPageNumber(1);
-        request3.setSortDir(PaginatedRequest.SortDir.ASC);
-        request3.setFiltersMap(ImmutableMap.of("total", HibernateFilter.builder().operator(HibernateFilter.Operator.LE).value(50).build()));
+        final SimpleEntityPaginatedRequest request1 = createRequest("username", HibernateFilter.builder().operator(HibernateFilter.Operator.LIKE).value("simple%").build());
+        final SimpleEntityPaginatedRequest request2 = createRequest("description", HibernateFilter.builder().operator(HibernateFilter.Operator.EQ).value("even").build());
+        final SimpleEntityPaginatedRequest request3 = createRequest("value", HibernateFilter.builder().operator(HibernateFilter.Operator.GT).value(5000).build());
+        final SimpleEntityPaginatedRequest request4 = createRequest("total", HibernateFilter.builder().operator(HibernateFilter.Operator.LE).value(50).build(), PaginatedRequest.SortDir.ASC);
+        final SimpleEntityPaginatedRequest request5 = createRequest("price", HibernateFilter.builder().operator(HibernateFilter.Operator.BETWEEN).lo(-500.0f).hi(500.0f).build());
+        final SimpleEntityPaginatedRequest request6 = createRequest("warpSpeed", HibernateFilter.builder().operator(HibernateFilter.Operator.LT).value(0.0D).build());
 
-        final List<String> json = Stream.of(request1, request2, request3).map(this::toJson).collect(Collectors.toList());
-        assertThat(json).isNotNull().isNotEmpty().hasSize(3);
+        final List<String> json = Stream.of(request1, request2, request3, request4, request5, request6).map(this::toJson).collect(Collectors.toList());
+        assertThat(json).isNotNull().isNotEmpty().hasSize(6);
 
+        final Map<Integer, SimpleEntityPaginatedRequest> requestsByIndex = ImmutableMap.<Integer, SimpleEntityPaginatedRequest>builder()
+                                                                                       .put(0, request1)
+                                                                                       .put(1, request2)
+                                                                                       .put(2, request3)
+                                                                                       .put(3, request4)
+                                                                                       .put(4, request5)
+                                                                                       .put(5, request6)
+                                                                                       .build();
+        assertThat(requestsByIndex.get(4).equals(request5)).isTrue();
         final List<SimpleEntityPaginatedRequest> requests = json.stream().map(this::toRequest).collect(Collectors.toList());
-        assertThat(requests).isNotNull().isNotEmpty().hasSize(3).containsExactlyInAnyOrder(request1, request2, request3);
+        assertThat(requestsByIndex.get(4).equals(requests.get(4))).isTrue();
+
+        assertThat(requests).isNotNull().isNotEmpty().hasSize(6).containsExactlyInAnyOrder(request1, request2, request3, request4, request5, request6);
 
         final List<SimpleEntity> results1 = _service.getPaginated(request1);
         assertThat(results1).isNotNull().isNotEmpty().hasSize(10).containsExactlyInAnyOrderElementsOf(allEntities.subList(90, 100));
@@ -187,7 +223,16 @@ public class SimpleEntityServiceTest {
         assertThat(results2).isNotNull().isNotEmpty().hasSize(10).containsExactlyInAnyOrderElementsOf(evenEntities.subList(40, 50));
 
         final List<SimpleEntity> results3 = _service.getPaginated(request3);
-        assertThat(results3).isNotNull().isNotEmpty().hasSize(10).containsExactlyInAnyOrderElementsOf(first50Entities.subList(0, 10));
+        assertThat(results3).isNotNull().isNotEmpty().hasSize(10).extracting("value", Long.class).allMatch(LONG_GREATER_THAN_5000);
+
+        final List<SimpleEntity> results4 = _service.getPaginated(request4);
+        assertThat(results4).isNotNull().isNotEmpty().hasSize(10).containsExactlyInAnyOrderElementsOf(first50Entities.subList(0, 10));
+
+        final List<SimpleEntity> results5 = _service.getPaginated(request5);
+        assertThat(results5).isNotNull().isNotEmpty().hasSize(10).extracting("price", Float.class).allMatch(FLOAT_BETWEEN_50_AND_10000);
+
+        final List<SimpleEntity> results6 = _service.getPaginated(request6);
+        assertThat(results6).isNotNull().isNotEmpty().hasSize(10).extracting("warpSpeed", Double.class).allMatch(DOUBLE_LESS_THAN_OR_EQUAL_TO_0);
     }
 
     @Test
@@ -225,6 +270,19 @@ public class SimpleEntityServiceTest {
                              .hasFieldOrProperty("attributes");
     }
 
+    private SimpleEntityPaginatedRequest createRequest(String property, HibernateFilter filter) {
+        return createRequest(property, filter, PaginatedRequest.SortDir.DESC);
+    }
+
+    private SimpleEntityPaginatedRequest createRequest(String property, HibernateFilter filter, PaginatedRequest.SortDir sortDir) {
+        return SimpleEntityPaginatedRequest.builder()
+                                           .pageNumber(1)
+                                           .pageSize(10)
+                                           .sortDir(sortDir)
+                                           .filtersMap(ImmutableMap.of(property, filter))
+                                           .build();
+    }
+
     private String toJson(final PaginatedRequest request) {
         try {
             return _serializer.toJson(request);
@@ -242,12 +300,46 @@ public class SimpleEntityServiceTest {
     }
 
     private SimpleEntity buildTestSimpleEntity() {
-        final SimpleEntity pacs = new SimpleEntity();
-        pacs.setName(DEFAULT_NAME);
-        pacs.setUsername(DEFAULT_USERNAME);
-        pacs.setDescription(DESCRIPTION);
-        pacs.setTotal(TOTAL);
-        return pacs;
+        return SimpleEntity.builder()
+                           .name(DEFAULT_NAME)
+                           .username(DEFAULT_USERNAME)
+                           .description(DESCRIPTION)
+                           .value(getRandomValue())
+                           .total(TOTAL)
+                           .price(getRandomPrice())
+                           .warpSpeed(getRandomWarpSpeed())
+                           .build();
+    }
+
+    private static SimpleEntity getSimpleEntity(final String name) {
+        return getSimpleEntity(name, null, null, null);
+    }
+
+    private static SimpleEntity getSimpleEntity(final String name, final String username, final String description, final Integer total) {
+        Date uniqueRandomDate = getUniqueRandomDate();
+        return SimpleEntity.builder()
+                           .name(name)
+                           .username(StringUtils.getIfBlank(username, () -> USERNAMES.get(RANDOM.nextInt(USERNAMES.size()))))
+                           .description(StringUtils.getIfBlank(description, () -> RandomStringUtils.randomAscii(10, RANDOM.nextInt(30) + 11)))
+                           .value(getRandomValue())
+                           .total(ObjectUtils.getIfNull(total, () -> RANDOM.nextInt(1000) + 1))
+                           .price(getRandomPrice())
+                           .warpSpeed(getRandomWarpSpeed())
+                           .created(uniqueRandomDate)
+                           .timestamp(uniqueRandomDate)
+                           .build();
+    }
+
+    private static long getRandomValue() {
+        return RandomUtils.nextLong(0L, 10000L);
+    }
+
+    private static float getRandomPrice() {
+        return RandomUtils.nextFloat(0.0f, 2000.0f) - 1000.0f;
+    }
+
+    private static double getRandomWarpSpeed() {
+        return RandomUtils.nextDouble(0, 200000.0d) - 100000.0d;
     }
 
     private static SimpleEntity getSimpleEntity(final String name) {
@@ -274,27 +366,4 @@ public class SimpleEntityServiceTest {
     private static Date getRandomDate() {
         return Date.from(Instant.now().minus(Duration.ofDays(RANDOM.nextInt(365))));
     }
-
-    private static final String     DEFAULT_NAME     = "Simple Thing";
-    private static final String     DEFAULT_USERNAME = "simple.thing";
-    private static final String     DESCRIPTION      = "This is a very simple thing that we don't care about much";
-    private static final int        TOTAL            = 1234;
-    private static final String     NULL_NAME        = "testNullSimpleEntity";
-    private static final String     FOO_NAME         = "FOO";
-    private static final List<Long> USED_DATES       = new ArrayList<>();
-
-    private static final List<String>       PREFIXES         = Arrays.asList("one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten");
-    private static final int                ITEMS_PER_PREFIX = 100;
-    private static final int                TOTAL_ITEMS      = PREFIXES.size() * ITEMS_PER_PREFIX;
-    private static final List<String>       USERNAMES        = Arrays.asList("Adyson Barrett", "Alani Bean", "Arabella Summers", "Harold Mckinney", "Hayden Wiley", "Jameson Lynn", "Jayvon Rangel", "Julie Higgins", "Reece Burns", "Rosemary Little", "Vincent Murray", "Yadira Santos");
-    private static final Random             RANDOM           = new Random();
-    private static final List<SimpleEntity> SORTABLES        = Arrays.asList(SimpleEntity.builder().name("One 1").username("one-1").description("1").total(1).build(),
-                                                                             SimpleEntity.builder().name("One 2").username("one-2").description("1").total(2).build(),
-                                                                             SimpleEntity.builder().name("One 3").username("one-3").description("1").total(3).build(),
-                                                                             SimpleEntity.builder().name("Two 1").username("two-1").description("2").total(1).build(),
-                                                                             SimpleEntity.builder().name("Two 2").username("two-2").description("2").total(2).build(),
-                                                                             SimpleEntity.builder().name("Two 3").username("two-3").description("2").total(3).build(),
-                                                                             SimpleEntity.builder().name("Three 1").username("three-1").description("3").total(1).build(),
-                                                                             SimpleEntity.builder().name("Three 2").username("three-2").description("3").total(2).build(),
-                                                                             SimpleEntity.builder().name("Three 3").username("three-3").description("3").total(3).build());
 }

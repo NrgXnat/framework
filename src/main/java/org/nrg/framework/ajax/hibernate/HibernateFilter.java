@@ -3,8 +3,13 @@ package org.nrg.framework.ajax.hibernate;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonValue;
-import lombok.*;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
+import org.apache.commons.lang3.builder.EqualsBuilder;
+import org.apache.commons.lang3.builder.HashCodeBuilder;
 import org.hibernate.InvalidMappingException;
 import org.nrg.framework.ajax.Filter;
 import org.nrg.framework.ajax.sql.NumericFilter;
@@ -12,6 +17,7 @@ import org.nrg.framework.ajax.sql.StringFilter;
 import org.nrg.framework.ajax.sql.TimestampFilter;
 import org.nrg.framework.orm.hibernate.AbstractHibernateDAO;
 import org.nrg.framework.orm.hibernate.BaseHibernateEntity;
+import org.nrg.framework.utilities.CompareUtils;
 
 import javax.persistence.criteria.CriteriaBuilder;
 import javax.persistence.criteria.Expression;
@@ -32,9 +38,10 @@ import java.util.List;
 @AllArgsConstructor
 @NoArgsConstructor
 @SuperBuilder(toBuilder = true)
-@EqualsAndHashCode(callSuper = false)
 @JsonInclude
 public class HibernateFilter extends Filter {
+    private static final List<Operator> NUMERIC_OPERATORS = Arrays.asList(Operator.EQ, Operator.NE, Operator.LT, Operator.GT, Operator.LE, Operator.GE, Operator.BETWEEN);
+
     @Builder.Default
     private       boolean               not        = false;
     @Builder.Default
@@ -52,6 +59,45 @@ public class HibernateFilter extends Filter {
     @Builder.Default
     private final List<HibernateFilter> orFilters  = new ArrayList<>();
 
+    @Override
+    public int hashCode() {
+        return new HashCodeBuilder().append(not)
+                                    .append(values)
+                                    .append(values)
+                                    .append(lo)
+                                    .append(hi)
+                                    .append(operator)
+                                    .append(andFilters)
+                                    .append(orFilters)
+                                    .hashCode();
+    }
+
+    @Override
+    public boolean equals(final Object object) {
+        if (this == object) {
+            return true;
+        }
+        if (object == null || getClass() != object.getClass()) {
+            return false;
+        }
+        final HibernateFilter that = (HibernateFilter) object;
+        if (CompareUtils.isOneNullAndOneNotNull(getValue(), that.getValue()) ||
+            CompareUtils.isOneNullAndOneNotNull(getValues(), that.getValues()) ||
+            CompareUtils.isOneNullAndOneNotNull(getLo(), that.getLo()) ||
+            CompareUtils.isOneNullAndOneNotNull(getHi(), that.getHi())) {
+            return false;
+        }
+        return new EqualsBuilder().append(isNot(), that.isNot())
+                                  .append(getOperator(), that.getOperator())
+                                  .append(convertType(getValue()), convertType(that.getValue()))
+                                  .append(convertType(getValues()), convertType(that.getValues()))
+                                  .append(convertType(getLo()), convertType(that.getLo()))
+                                  .append(convertType(getHi()), convertType(that.getHi()))
+                                  .append(getAndFilters(), that.getAndFilters())
+                                  .append(getOrFilters(), that.getOrFilters())
+                                  .isEquals();
+    }
+
     @JsonIgnore
     public <E extends BaseHibernateEntity> Predicate makeCriterion(CriteriaBuilder criteriaBuilder, Root<E> root, String property) {
         Predicate predicate = null;
@@ -67,7 +113,6 @@ public class HibernateFilter extends Filter {
         if (predicate != null) {
             return predicate;
         }
-        Class<?> propertyType = root.getModel().getAttribute(property).getJavaType();
         switch (operator) {
             case EQ:
             case NE:
@@ -75,13 +120,13 @@ public class HibernateFilter extends Filter {
             case GT:
             case LE:
             case GE:
-                value = handleLongType(value, propertyType);
+                value = convertType(value);
                 break;
             case IN:
-                values = Arrays.stream(values).map(value1 -> handleLongType(value1, propertyType)).toArray();
+                values = Arrays.stream(values).map(this::convertType).toArray();
             case BETWEEN:
-                lo = handleLongType(lo, propertyType);
-                hi = handleLongType(hi, propertyType);
+                lo = convertType(lo);
+                hi = convertType(hi);
                 break;
             case ILIKE:
             case LIKE:
@@ -91,7 +136,13 @@ public class HibernateFilter extends Filter {
                 }
                 break;
         }
-        Expression<?> expression = root.get(property);
+
+        Expression<?> expression          = root.get(property);
+        Class<?>      javaType            = expression.getJavaType();
+        boolean       isTypeLongOrInteger = Long.class.isAssignableFrom(javaType) || Integer.class.isAssignableFrom(javaType);
+        boolean       isTypeDoubleOrFloat = Double.class.isAssignableFrom(javaType) || Float.class.isAssignableFrom(javaType);
+        boolean       isDate              = Date.class.isAssignableFrom(javaType);
+
         switch (operator) {
             case EQ:
                 predicate = criteriaBuilder.equal(expression, value);
@@ -100,31 +151,50 @@ public class HibernateFilter extends Filter {
                 predicate = criteriaBuilder.notEqual(expression, value);
                 break;
             case LT:
-                predicate = criteriaBuilder.lt(expression.as(Number.class), (Number) value);
+                if (isTypeLongOrInteger) {
+                    predicate = criteriaBuilder.lt(expression.as(Long.class), (Long) value);
+                } else if (isTypeDoubleOrFloat) {
+                    predicate = criteriaBuilder.lt(expression.as(Double.class), (Double) value);
+                } else {
+                    throw new RuntimeException("Less-than operations are only valid for numeric types but the property " + property + " is of type " + javaType.getName());
+                }
                 break;
             case GT:
-                predicate = criteriaBuilder.gt(expression.as(Number.class), (Number) value);
+                if (isTypeLongOrInteger) {
+                    predicate = criteriaBuilder.gt(expression.as(Long.class), (Long) value);
+                } else if (isTypeDoubleOrFloat) {
+                    predicate = criteriaBuilder.gt(expression.as(Double.class), (Double) value);
+                } else {
+                    throw new RuntimeException("Greater-than operations are only valid for numeric types but the property " + property + " is of type " + javaType.getName());
+                }
                 break;
             case LE:
-                predicate = criteriaBuilder.le(expression.as(Number.class), (Number) value);
+                if (isTypeLongOrInteger) {
+                    predicate = criteriaBuilder.le(expression.as(Long.class), (Long) value);
+                } else if (isTypeDoubleOrFloat) {
+                    predicate = criteriaBuilder.le(expression.as(Double.class), (Double) value);
+                } else {
+                    throw new RuntimeException("Less-than-or-equal-to operations are only valid for numeric types but the property " + property + " is of type " + javaType.getName());
+                }
                 break;
             case GE:
-                predicate = criteriaBuilder.ge(expression.as(Number.class), (Number) value);
+                if (isTypeLongOrInteger) {
+                    predicate = criteriaBuilder.ge(expression.as(Long.class), (Long) value);
+                } else if (isTypeDoubleOrFloat) {
+                    predicate = criteriaBuilder.ge(expression.as(Double.class), (Double) value);
+                } else {
+                    throw new RuntimeException("Greater-than-or-equal-to operations are only valid for numeric types but the property " + property + " is of type " + javaType.getName());
+                }
                 break;
             case IN:
                 predicate = criteriaBuilder.in(expression).in(values);
                 break;
             case BETWEEN:
-                Class<?> javaType = expression.getJavaType();
-                if (Integer.class.isAssignableFrom(javaType)) {
-                    predicate = criteriaBuilder.between(expression.as(Integer.class), (int) lo, (int) hi);
-                } else if (Long.class.isAssignableFrom(javaType)) {
-                    predicate = criteriaBuilder.between(expression.as(Long.class), (long) lo, (long) hi);
-                } else if (Float.class.isAssignableFrom(javaType)) {
-                    predicate = criteriaBuilder.between(expression.as(Float.class), (float) lo, (float) hi);
-                } else if (Double.class.isAssignableFrom(javaType)) {
-                    predicate = criteriaBuilder.between(expression.as(Double.class), (double) lo, (double) hi);
-                } else if (Date.class.isAssignableFrom(javaType)) {
+                if (isTypeLongOrInteger) {
+                    predicate = criteriaBuilder.between(expression.as(Long.class), (Long) convertType(lo), (Long) convertType(hi));
+                } else if (isTypeDoubleOrFloat) {
+                    predicate = criteriaBuilder.between(expression.as(Double.class), (Double) convertType(lo), (Double) convertType(hi));
+                } else if (isDate) {
                     predicate = criteriaBuilder.between(expression.as(Date.class), (Date) lo, (Date) hi);
                 } else {
                     throw new InvalidMappingException("The property \"" + property + "\"'s type " + javaType.getName() + " does not match the type (" + lo.getClass().getName() + ") of the lower and upper bounds", root.getModel().getName(), property);
@@ -150,15 +220,21 @@ public class HibernateFilter extends Filter {
     /**
      * Jackson deserializes numbers to Integer unless they are >32b, but Hibernate needs Longs
      *
-     * @param v    the deserialized value
-     * @param type the column type
+     * @param value the deserialized value
      *
      * @return the value with proper type
      */
-    private Object handleLongType(Object v, Class<?> type) {
-        return v instanceof Number && type.isAssignableFrom(Long.class)
-               ? ((Number) v).longValue()
-               : v;
+    private Object convertType(Object value) {
+        if (value == null) {
+            return null;
+        }
+        if (Integer.class.isAssignableFrom(value.getClass())) {
+            return ((Integer) value).longValue();
+        }
+        if (Float.class.isAssignableFrom(value.getClass())) {
+            return ((Float) value).doubleValue();
+        }
+        return value;
     }
 
     public enum Operator {

@@ -4,14 +4,13 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonValue;
 import lombok.*;
 import lombok.experimental.SuperBuilder;
+import org.apache.commons.lang3.builder.EqualsBuilder;
 import org.apache.commons.lang3.tuple.Pair;
+import org.nrg.framework.orm.hibernate.AbstractHibernateEntity;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 @Data
 @AllArgsConstructor
@@ -19,6 +18,26 @@ import java.util.Map;
 @SuperBuilder(toBuilder = true)
 @SuppressWarnings({"JavaDoc", "WeakerAccess"})
 public abstract class PaginatedRequest {
+    @Override
+    public boolean equals(final Object object) {
+        if (this == object) {
+            return true;
+        }
+        if (object == null || getClass() != object.getClass()) {
+            return false;
+        }
+        final PaginatedRequest that = (PaginatedRequest) object;
+        boolean isEqualTo = new EqualsBuilder().append(getId(), that.getId())
+                                               .append(getSortColumn(), that.getSortColumn())
+                                               .append(getSortDir(), that.getSortDir())
+                                               .append(getSortBys(), that.getSortBys())
+                                               .append(getPageNumber(), that.getPageNumber())
+                                               .append(getPageSize(), that.getPageSize())
+                                               .append(getFiltersMap(), that.getFiltersMap())
+                                               .isEquals();
+        return isEqualTo;
+    }
+
     @Nullable
     @JsonProperty(value = "id")
     protected String id;

@@ -24,6 +24,9 @@ import javax.validation.constraints.NotNull;
 import javax.validation.constraints.Size;
 import java.util.Date;
 
+// TODO: Add JSON properties for testing. Support for JSON types across PostgreSQL and H2 doesn't work properly with the
+//  current way of configuring json and jsonb columns: see https://github.com/vladmihalcea/hibernate-types/issues/179 for
+//  info on possible fixes.
 @Entity
 @Table(uniqueConstraints = @UniqueConstraint(columnNames = "name"))
 @Cache(usage = CacheConcurrencyStrategy.READ_WRITE, region = "nrg")
@@ -31,11 +34,14 @@ import java.util.Date;
 @NoArgsConstructor
 public class SimpleEntity extends AbstractHibernateEntity {
     @Builder
-    public SimpleEntity(final String name, final String username, final String description, final Integer total, final Date disabled, final Date timestamp, final Date created, final Boolean enabled, final Long id) {
+    public SimpleEntity(final String name, final String username, final String description, final Long value, final Integer total, final Float price, final Double warpSpeed, final Date disabled, final Date timestamp, final Date created, final Boolean enabled, final Long id) {
         setName(name);
         setUsername(username);
         setDescription(description);
+        setValue(value);
         setTotal(total);
+        setPrice(price);
+        setWarpSpeed(warpSpeed);
         if (id != null) {
             setId(id);
         }
@@ -85,6 +91,16 @@ public class SimpleEntity extends AbstractHibernateEntity {
 
     @SuppressWarnings("unused")
     @NotNull
+    public Long getValue() {
+        return _value;
+    }
+
+    public void setValue(final Long value) {
+        _value = value;
+    }
+
+    @SuppressWarnings("unused")
+    @NotNull
     public Integer getTotal() {
         return _total;
     }
@@ -93,23 +109,31 @@ public class SimpleEntity extends AbstractHibernateEntity {
         _total = total;
     }
 
-    /*
-    Support for JSON types across PostgreSQL and H2 doesn't work properly with the current way of configuring json and jsonb columns: see https://github.com/vladmihalcea/hibernate-types/issues/179 for info on possible fixes
-
-    @Type(type = "jsonb")
-    @Column(columnDefinition = "jsonb")
-    public JsonNode getAttributes() {
-        return _attributes;
+    @SuppressWarnings("unused")
+    @NotNull
+    public Float getPrice() {
+        return _price;
     }
 
-    public void setAttributes(final JsonNode attributes) {
-        _attributes = attributes;
+    public void setPrice(final Float price) {
+        _price = price;
     }
-    */
+
+    @SuppressWarnings("unused")
+    @NotNull
+    public Double getWarpSpeed() {
+        return _warpSpeed;
+    }
+
+    public void setWarpSpeed(final Double warpSpeed) {
+        _warpSpeed = warpSpeed;
+    }
 
     private String  _name;
     private String  _username;
     private String  _description;
+    private Long    _value;
     private Integer _total;
-    // private JsonNode _attributes;
+    private Float   _price;
+    private Double  _warpSpeed;
 }
