@@ -9,6 +9,8 @@
 
 package org.nrg.framework.test;
 
+import lombok.extern.slf4j.Slf4j;
+import org.hibernate.Cache;
 import org.hibernate.SessionFactory;
 import org.hibernate.boot.model.naming.ImplicitNamingStrategyLegacyHbmImpl;
 import org.hibernate.boot.model.naming.PhysicalNamingStrategy;
@@ -21,6 +23,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.beans.factory.config.PropertiesFactoryBean;
+import org.springframework.cache.CacheManager;
+import org.springframework.cache.jcache.JCacheCacheManager;
+import org.springframework.cache.jcache.JCacheManagerFactoryBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -34,6 +39,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import javax.persistence.EntityManager;
 import javax.sql.DataSource;
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.sql.Driver;
 import java.util.List;
 import java.util.Properties;
@@ -44,6 +51,7 @@ import java.util.Properties;
  */
 @Configuration
 @EnableTransactionManagement
+@Slf4j
 public class OrmTestConfiguration {
     @Value("${jdbc.driver.class:org.h2.Driver}")
     private String  _jdbcDriverClass;
@@ -67,6 +75,8 @@ public class OrmTestConfiguration {
     private String  _regionFactoryClass;
     @Value("${hibernate.javax.cache.provider:org.ehcache.jsr107.EhcacheCachingProvider}")
     private String  _cacheProvider;
+    @Value("${hibernate.javax.cache.uri:org/nrg/framework/test/xnat-cache.xml}")
+    private String  _cacheUri;
 
     @Bean
     public DataSource dataSource() {
@@ -99,6 +109,7 @@ public class OrmTestConfiguration {
         properties.setProperty("hibernate.cache.use_query_cache", Boolean.toString(_useQueryCache));
         properties.setProperty("hibernate.cache.region.factory_class", _regionFactoryClass);
         properties.setProperty("hibernate.javax.cache.provider", _cacheProvider);
+        properties.setProperty("hibernate.javax.cache.uri", _cacheUri);
 
         final PropertiesFactoryBean bean = new PropertiesFactoryBean();
         bean.setProperties(properties);
@@ -147,5 +158,20 @@ public class OrmTestConfiguration {
     @Bean
     public DatabaseHelper databaseHelper(final NamedParameterJdbcTemplate template, final TransactionTemplate transactionTemplate) {
         return new DatabaseHelper(template, transactionTemplate);
+    }
+
+    @Bean
+    public CacheManager cacheManager(final SessionFactory sessionFactory) throws URISyntaxException {
+        Cache cache = sessionFactory.getCache();
+        if (cache == null) {
+            log.warn("The session factory cache isn't yet initialized");
+        } else {
+            log.warn("The session factory has a cache of type {}", cache.getClass().getName());
+        }
+        JCacheManagerFactoryBean factory = new JCacheManagerFactoryBean();
+        factory.setCacheManagerUri(new URI(_cacheUri));
+        JCacheCacheManager cacheManager = new JCacheCacheManager();
+        cacheManager.setCacheManager(factory.getObject());
+        return cacheManager;
     }
 }
