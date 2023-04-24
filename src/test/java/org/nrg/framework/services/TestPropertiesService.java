@@ -9,12 +9,14 @@
 
 package org.nrg.framework.services;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.nrg.framework.utilities.CacheHelper;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 
-import javax.inject.Inject;
 import java.io.File;
 import java.util.List;
 import java.util.Map;
@@ -26,6 +28,19 @@ import static org.assertj.core.api.AssertionsForInterfaceTypes.assertThat;
 @ExtendWith(SpringExtension.class)
 @ContextConfiguration(classes = TestPropertiesServiceConfiguration.class)
 public class TestPropertiesService {
+    private final PropertiesService _service;
+    private final CacheHelper       _cacheHelper;
+
+    @Autowired
+    public TestPropertiesService(final PropertiesService service, final CacheHelper cacheHelper) {
+        _service     = service;
+        _cacheHelper = cacheHelper;
+    }
+
+    @AfterEach
+    public void dumpCache() {
+        _cacheHelper.dumpCache();
+    }
 
     @Test
     public void testPropertiesRepository() {
@@ -57,7 +72,4 @@ public class TestPropertiesService {
                          .containsOnly(entry("property1", "test2.property1"),
                                        entry("property2", "test2.property2"));
     }
-
-    @Inject
-    private PropertiesService _service;
 }

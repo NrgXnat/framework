@@ -18,12 +18,14 @@ import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.compare.ComparableUtils;
 import org.apache.commons.lang3.tuple.Pair;
 import org.assertj.core.api.ObjectAssert;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.nrg.framework.ajax.hibernate.HibernateFilter;
 import org.nrg.framework.services.SerializerService;
 import org.springframework.test.annotation.DirtiesContext;
+import org.nrg.framework.utilities.CacheHelper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
@@ -75,11 +77,18 @@ public class SimpleEntityServiceTest {
 
     private final SimpleEntityService _service;
     private final SerializerService   _serializer;
+    private final CacheHelper         _cacheHelper;
 
     @Autowired
-    public SimpleEntityServiceTest(final SimpleEntityService service, final SerializerService serializer) {
-        _service    = service;
-        _serializer = serializer;
+    public SimpleEntityServiceTest(final SimpleEntityService service, final SerializerService serializer, final CacheHelper cacheHelper) {
+        _service     = service;
+        _serializer  = serializer;
+        _cacheHelper = cacheHelper;
+    }
+
+    @AfterEach
+    public void dumpCache() {
+        _cacheHelper.dumpCache();
     }
 
     @Test

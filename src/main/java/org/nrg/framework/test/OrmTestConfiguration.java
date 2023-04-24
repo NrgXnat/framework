@@ -10,22 +10,25 @@
 package org.nrg.framework.test;
 
 import lombok.extern.slf4j.Slf4j;
-import org.hibernate.Cache;
 import org.hibernate.SessionFactory;
 import org.hibernate.boot.model.naming.ImplicitNamingStrategyLegacyHbmImpl;
 import org.hibernate.boot.model.naming.PhysicalNamingStrategy;
+import org.nrg.framework.jcache.DefaultHibernateEntityCacheKeyGenerator;
 import org.nrg.framework.orm.DatabaseHelper;
 import org.nrg.framework.orm.hibernate.AggregatedAnnotationSessionFactoryBean;
 import org.nrg.framework.orm.hibernate.HibernateEntityPackageList;
 import org.nrg.framework.orm.hibernate.PrefixedPhysicalNamingStrategy;
+import org.nrg.framework.utilities.BasicXnatResourceLocator;
+import org.nrg.framework.utilities.CacheHelper;
 import org.springframework.beans.factory.FactoryBean;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.beans.factory.config.PropertiesFactoryBean;
 import org.springframework.cache.CacheManager;
+import org.springframework.cache.annotation.EnableCaching;
+import org.springframework.cache.interceptor.KeyGenerator;
 import org.springframework.cache.jcache.JCacheCacheManager;
-import org.springframework.cache.jcache.JCacheManagerFactoryBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -37,10 +40,12 @@ import org.springframework.transaction.annotation.EnableTransactionManagement;
 import org.springframework.transaction.support.ResourceTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import javax.cache.Caching;
+import javax.cache.spi.CachingProvider;
 import javax.persistence.EntityManager;
 import javax.sql.DataSource;
+import java.io.IOException;
 import java.net.URI;
-import java.net.URISyntaxException;
 import java.sql.Driver;
 import java.util.List;
 import java.util.Properties;
@@ -51,6 +56,7 @@ import java.util.Properties;
  */
 @Configuration
 @EnableTransactionManagement
+@EnableCaching
 @Slf4j
 public class OrmTestConfiguration {
     @Value("${jdbc.driver.class:org.h2.Driver}")
@@ -100,7 +106,7 @@ public class OrmTestConfiguration {
     }
 
     @Bean
-    public PropertiesFactoryBean hibernateProperties() {
+    public PropertiesFactoryBean hibernateProperties() throws IOException {
         final Properties properties = new Properties();
         properties.setProperty("hibernate.dialect", _dialect);
         properties.setProperty("hibernate.hbm2ddl.auto", _hbm2ddlAuto);
@@ -109,7 +115,8 @@ public class OrmTestConfiguration {
         properties.setProperty("hibernate.cache.use_query_cache", Boolean.toString(_useQueryCache));
         properties.setProperty("hibernate.cache.region.factory_class", _regionFactoryClass);
         properties.setProperty("hibernate.javax.cache.provider", _cacheProvider);
-        properties.setProperty("hibernate.javax.cache.uri", _cacheUri);
+        properties.setProperty("hibernate.javax.cache.uri", BasicXnatResourceLocator.getResource(_cacheUri).getURI().toString());
+        properties.setProperty("hibernate.javax.cache.missing_cache_strategy", "create");
 
         final PropertiesFactoryBean bean = new PropertiesFactoryBean();
         bean.setProperties(properties);
@@ -161,17 +168,26 @@ public class OrmTestConfiguration {
     }
 
     @Bean
-    public CacheManager cacheManager(final SessionFactory sessionFactory) throws URISyntaxException {
-        Cache cache = sessionFactory.getCache();
-        if (cache == null) {
-            log.warn("The session factory cache isn't yet initialized");
-        } else {
-            log.warn("The session factory has a cache of type {}", cache.getClass().getName());
-        }
-        JCacheManagerFactoryBean factory = new JCacheManagerFactoryBean();
-        factory.setCacheManagerUri(new URI(_cacheUri));
-        JCacheCacheManager cacheManager = new JCacheCacheManager();
-        cacheManager.setCacheManager(factory.getObject());
-        return cacheManager;
+    public javax.cache.CacheManager jCacheManager() throws IOException {
+        URI uri = BasicXnatResourceLocator.getResource(_cacheUri).getURI();
+        log.info("Using URI {} for cache URI", uri);
+
+        final CachingProvider provider = Caching.getCachingProvider();
+        return provider.getCacheManager(uri, getClass().getClassLoader());
+    }
+
+    @Bean
+    public CacheManager cacheManager() throws IOException {
+        return new JCacheCacheManager(jCacheManager());
+    }
+
+    @Bean
+    public CacheHelper cacheHelper(final CacheManager cacheManager) {
+        return new CacheHelper(cacheManager);
+    }
+
+    @Bean
+    public KeyGenerator entityCacheKeyGenerator() {
+        return new DefaultHibernateEntityCacheKeyGenerator();
     }
 }

@@ -19,7 +19,6 @@ import javax.annotation.Nonnull;
 import java.util.List;
 import java.util.Optional;
 
-
 @Repository
 public class SimpleEntityDAO extends AbstractHibernateDAO<SimpleEntity> {
     public List<SimpleEntity> findAllOrderedByTimestamp() {

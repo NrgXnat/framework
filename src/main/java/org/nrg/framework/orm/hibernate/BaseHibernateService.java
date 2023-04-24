@@ -29,6 +29,7 @@ public interface BaseHibernateService<E extends BaseHibernateEntity> extends Nrg
      *
      * @return A new {@link QueryBuilder query builder} instance.
      */
+    @SuppressWarnings("unused")
     QueryBuilder<E> newQueryBuilder();
 
     /**
@@ -110,13 +111,15 @@ public interface BaseHibernateService<E extends BaseHibernateEntity> extends Nrg
     /**
      * Gets all active enabled objects of the service's parameterized type.
      *
-     * @return A list of all of the active enabled objects of the service's parameterized type.
+     * @return A list of all the active enabled objects of the service's parameterized type.
      */
     List<E> getAll();
 
     /**
      * Get all objects of the service's parameterized type per parameters in paginatedRequest
+     *
      * @param paginatedRequest request including filter, sort, page, and size params
+     *
      * @return a list of all objects of the service's parameterized type per parameters in paginatedRequest
      */
     List<E> getPaginated(HibernatePaginatedRequest paginatedRequest);
@@ -124,21 +127,22 @@ public interface BaseHibernateService<E extends BaseHibernateEntity> extends Nrg
     /**
      * Gets all objects of the service's parameterized type, including those that are inactive or disabled.
      *
-     * @return A list of all of the objects of the service's parameterized type, including those that are inactive or disabled.
+     * @return A list of all the objects of the service's parameterized type, including those that are inactive or disabled.
      */
+    @SuppressWarnings("unused")
     List<E> getAllWithDisabled();
 
     /**
      * Gives a count of the total number of enabled objects of the service's parameterized type.
      *
-     * @return A count of all of the active enabled objects of the service's parameterized type.
+     * @return A count of all the active enabled objects of the service's parameterized type.
      */
     long getCount();
 
     /**
      * Gives a count of the total number of enabled objects of the service's parameterized type, including those that are inactive or disabled.
      *
-     * @return A count of all of the objects of the service's parameterized type, including those that are inactive or disabled.
+     * @return A count of all the objects of the service's parameterized type, including those that are inactive or disabled.
      */
     @SuppressWarnings("unused")
     long getCountWithDisabled();
@@ -224,6 +228,7 @@ public interface BaseHibernateService<E extends BaseHibernateEntity> extends Nrg
      *
      * @param entity The entity to be refreshed.
      */
+    @SuppressWarnings("unused")
     void refresh(E entity);
 
     /**
@@ -232,6 +237,7 @@ public interface BaseHibernateService<E extends BaseHibernateEntity> extends Nrg
      *
      * @param entities The entities to be refreshed.
      */
+    @SuppressWarnings("unused")
     void refresh(List<E> entities);
 
     /**
@@ -240,7 +246,7 @@ public interface BaseHibernateService<E extends BaseHibernateEntity> extends Nrg
      *
      * @param entities The entities to be refreshed.
      */
-    @SuppressWarnings({"unchecked", "varargs"})
+    @SuppressWarnings({"unchecked", "varargs", "unused"})
     void refresh(E... entities);
 
     /**
@@ -287,6 +293,7 @@ public interface BaseHibernateService<E extends BaseHibernateEntity> extends Nrg
      *
      * @return The available revision numbers for the specified entity.
      */
+    @SuppressWarnings("unused")
     @Transactional
     List<Number> getRevisions(long id);
 
@@ -299,6 +306,7 @@ public interface BaseHibernateService<E extends BaseHibernateEntity> extends Nrg
      *
      * @return The requested revision of the specified entity.
      */
+    @SuppressWarnings("unused")
     @Transactional
     E getRevision(final long id, final Number revision);
 

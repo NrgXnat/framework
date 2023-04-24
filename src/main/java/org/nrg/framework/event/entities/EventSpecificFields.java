@@ -9,41 +9,45 @@
 
 package org.nrg.framework.event.entities;
 
-import java.io.Serializable;
-
+import javax.persistence.Cacheable;
 import javax.persistence.Entity;
 import javax.persistence.GeneratedValue;
 import javax.persistence.GenerationType;
 import javax.persistence.Id;
-
-import org.hibernate.annotations.Cache;
-import org.hibernate.annotations.CacheConcurrencyStrategy;
+import java.io.Serializable;
 
 // TODO: Auto-generated Javadoc
+
 /**
  * The Class EventSpecificFields.
  */
+@SuppressWarnings("unused")
 @Entity
-@Cache(usage = CacheConcurrencyStrategy.READ_WRITE, region = "nrg")
+@Cacheable
 public class EventSpecificFields implements Serializable {
+    private static final long serialVersionUID = -3032912730958594504L;
 
-	/**
+    private String _fieldName;
+    private String _fieldVal;
+    private Long _id;
+
+    /**
      * Instantiates a new event specific fields.
      */
     public EventSpecificFields() {
     }
-    
+
     /**
      * Instantiates a new event specific fields.
      *
      * @param fieldName the field name
-     * @param fieldVal the field val
+     * @param fieldVal  the field val
      */
     public EventSpecificFields(final String fieldName, final String fieldVal) {
         _fieldName = fieldName;
-        _fieldVal= fieldVal;
+        _fieldVal  = fieldVal;
     }
-    
+
     /**
      * Gets the id.
      *
@@ -99,17 +103,4 @@ public class EventSpecificFields implements Serializable {
     public void setFieldVal(final String fieldVal) {
         _fieldVal = fieldVal;
     }
-
-	/** The Constant serialVersionUID. */
-	private static final long serialVersionUID = -3032912730958594504L;
-
-    /** The _field name. */
-    private String _fieldName;
-    
-    /** The _field val. */
-    private String _fieldVal;
-    
-    /** The _id. */
-    private Long  _id;
-
 }

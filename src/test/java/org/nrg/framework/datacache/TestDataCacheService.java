@@ -10,10 +10,12 @@
 package org.nrg.framework.datacache;
 
 import com.google.common.collect.ImmutableMap;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.nrg.framework.configuration.FrameworkConfig;
 import org.nrg.framework.test.OrmTestConfiguration;
+import org.nrg.framework.utilities.CacheHelper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
@@ -28,33 +30,39 @@ import static org.assertj.core.api.AssertionsForInterfaceTypes.assertThat;
 @ExtendWith(SpringExtension.class)
 @ContextConfiguration(classes = {OrmTestConfiguration.class, FrameworkConfig.class})
 public class TestDataCacheService {
-    public static final String                  KEY1    = "key1";
-    public static final String                  KEY2    = "key2";
-    public static final String                  KEY3    = "key3";
-    public static final String                  STR1    = "string1";
-    public static final String                  STR2    = "string2";
-    public static final String                  STR3    = "string3";
-    public static final String                  MAP_KEY = "map";
-    public static final HashMap<String, String> MAP_VAL = new HashMap<String, String>() {{
+    private static final String                  KEY1      = "key1";
+    private static final String                  KEY2      = "key2";
+    private static final String                  KEY3      = "key3";
+    private static final String                  STR1      = "string1";
+    private static final String                  STR2      = "string2";
+    private static final String                  STR3      = "string3";
+    private static final String                  MAP_KEY   = "map";
+    private static final HashMap<String, String> MAP_VAL   = new HashMap<String, String>() {{
         put(KEY1, STR1);
         put(KEY2, STR2);
         put(KEY3, STR3);
     }};
-    public static final String                  UID1    = "1.2.3.4.5.6.7";
-    public static final String                  UID2    = "2.3.4.5.6.7.8";
-    public static final String                  UID3    = "3.4.5.6.7.8.9";
-
-    private static final SimpleDateFormat FORMATTER = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss a");
-    public static final  String           PROJECT   = "project";
-    public static final  String           USER      = "user";
-    public static final  String           CREATED   = "created";
-    public static final  String           ACCESSED  = "accessed";
+    private static final String                  UID1      = "1.2.3.4.5.6.7";
+    private static final String                  UID2      = "2.3.4.5.6.7.8";
+    private static final String                  UID3      = "3.4.5.6.7.8.9";
+    private static final String                  PROJECT   = "project";
+    private static final String                  USER      = "user";
+    private static final String                  CREATED   = "created";
+    private static final String                  ACCESSED  = "accessed";
+    private static final SimpleDateFormat        FORMATTER = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss a");
 
     private final DataCacheService _service;
+    private final CacheHelper      _cacheHelper;
 
     @Autowired
-    public TestDataCacheService(final DataCacheService service) {
-        _service = service;
+    public TestDataCacheService(final DataCacheService service, final CacheHelper cacheHelper) {
+        _service     = service;
+        _cacheHelper = cacheHelper;
+    }
+
+    @AfterEach
+    public void dumpCache() {
+        _cacheHelper.dumpCache();
     }
 
     @Test

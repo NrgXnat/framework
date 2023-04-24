@@ -9,11 +9,12 @@
 
 package org.nrg.framework.orm.pacs;
 
-import org.hibernate.annotations.Cache;
-import org.hibernate.annotations.CacheConcurrencyStrategy;
+import lombok.AllArgsConstructor;
+import lombok.NoArgsConstructor;
 import org.hibernate.validator.constraints.NotEmpty;
 import org.nrg.framework.orm.hibernate.AbstractHibernateEntity;
 
+import javax.persistence.Cacheable;
 import javax.persistence.Entity;
 import javax.persistence.Table;
 import javax.persistence.UniqueConstraint;
@@ -22,37 +23,18 @@ import javax.validation.constraints.Size;
 
 @Entity
 @Table(uniqueConstraints = @UniqueConstraint(columnNames = {"aeTitle"}))
-@Cache(usage = CacheConcurrencyStrategy.READ_WRITE, region = "nrg")
+@Cacheable
+@AllArgsConstructor
+@NoArgsConstructor
+@SuppressWarnings("unused")
 public class Pacs extends AbstractHibernateEntity {
-
     private static final long serialVersionUID = -7601994736884673849L;
-    private String aeTitle;
 
-    private String host;
-
+    private String  aeTitle;
+    private String  host;
     private Integer storagePort;
-
     private Integer queryRetrievePort;
-
-    private String ormStrategySpringBeanId;
-
-    /**
-     * for Hibernate
-     */
-    public Pacs() {
-    }
-
-    public Pacs(final String aeTitle, final String host, final Integer storagePort, final Integer queryRetrievePort, final String ormStrategySpringBeanId) {
-        this.aeTitle = aeTitle;
-        this.host = host;
-        this.storagePort = storagePort;
-        this.queryRetrievePort = queryRetrievePort;
-        this.ormStrategySpringBeanId = ormStrategySpringBeanId;
-    }
-
-    public Pacs(final String aeTitle, final String host, final Integer port, final String ormStrategyId) {
-        this(aeTitle, host, port, port, ormStrategyId);
-    }
+    private String  ormStrategySpringBeanId;
 
     @NotEmpty
     @Size(max = 100)

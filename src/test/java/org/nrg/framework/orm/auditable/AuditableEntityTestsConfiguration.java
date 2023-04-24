@@ -20,7 +20,6 @@ import org.springframework.context.annotation.Import;
 @Import({OrmTestConfiguration.class, FrameworkConfig.class})
 @ComponentScan({"org.nrg.framework.orm.auditable", "org.nrg.framework.orm.utils"})
 public class AuditableEntityTestsConfiguration {
-
     @Bean
     public HibernateEntityPackageList auditableEntitiesPackageList() {
         return new HibernateEntityPackageList("org.nrg.framework.orm.auditable");

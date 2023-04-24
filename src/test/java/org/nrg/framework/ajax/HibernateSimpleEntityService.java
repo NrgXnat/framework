@@ -12,6 +12,7 @@ package org.nrg.framework.ajax;
 import org.nrg.framework.exceptions.NrgServiceError;
 import org.nrg.framework.exceptions.NrgServiceRuntimeException;
 import org.nrg.framework.orm.hibernate.AbstractHibernateEntityService;
+import org.springframework.cache.annotation.CachePut;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,12 +23,10 @@ import java.util.Optional;
 @Service
 @Transactional
 public class HibernateSimpleEntityService extends AbstractHibernateEntityService<SimpleEntity, SimpleEntityDAO> implements SimpleEntityService {
+    @CachePut(cacheNames = "xnat-entities-by-key", key = "#name")
     @Override
     public SimpleEntity findByName(final String name) {
         final List<SimpleEntity> pacs = getDao().findByProperty("name", name);
-        if (pacs == null) {
-            return null;
-        }
         if (pacs.size() > 1) {
             throw new NrgServiceRuntimeException(NrgServiceError.Unknown, "Found multiple entities with name " + name + ", but name is a unique attribute.");
         }
@@ -49,16 +48,19 @@ public class HibernateSimpleEntityService extends AbstractHibernateEntityService
         return findAllByUsername(username).size();
     }
 
+    @CachePut(cacheNames = "xnat-entities-by-key", key = "#username")
     @Override
     public List<SimpleEntity> findAllByUsername(final String username) {
         return getDao().findAllByUsername(username);
     }
 
+    @CachePut(cacheNames = "xnat-entities-by-key", key = "#username")
     @Override
     public List<SimpleEntity> findAllByUsername(final String username, final @Nonnull SimpleEntityPaginatedRequest request) {
         return getDao().findAllByUsername(username, request);
     }
 
+    @CachePut(cacheNames = "xnat-entities-by-key", key = "#id")
     @Override
     public Optional<SimpleEntity> findByIdAndUsername(final long id, final String username) {
         return getDao().findByIdAndUsername(id, username);

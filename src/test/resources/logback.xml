@@ -6,14 +6,7 @@
         </encoder>
     </appender>
     <appender name="framework" class="ch.qos.logback.core.FileAppender">
-        <file>nrg-framework-test.log</file>
-        <append>false</append>
-        <encoder>
-            <pattern>%d [%t] %-5p %class.%method:%line - %m%n</pattern>
-        </encoder>
-    </appender>
-    <appender name="hibernate" class="ch.qos.logback.core.FileAppender">
-        <file>nrg-hibernate-test.log</file>
+        <file>target/nrg-framework-test.log</file>
         <append>false</append>
         <encoder>
             <pattern>%d [%t] %-5p %class.%method:%line - %m%n</pattern>
@@ -23,8 +16,8 @@
         <appender-ref ref="console"/>
         <appender-ref ref="framework"/>
     </root>
-    <logger name="org.hibernate" additivity="false" level="WARN">
+    <logger name="org.nrg.framework.jcache.DefaultCacheEventListener" additivity="false" level="INFO">
         <appender-ref ref="console"/>
-        <appender-ref ref="hibernate"/>
+        <appender-ref ref="framework"/>
     </logger>
 </configuration>

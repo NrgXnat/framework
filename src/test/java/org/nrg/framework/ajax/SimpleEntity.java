@@ -12,11 +12,10 @@ package org.nrg.framework.ajax;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.NoArgsConstructor;
-import org.hibernate.annotations.Cache;
-import org.hibernate.annotations.CacheConcurrencyStrategy;
 import org.hibernate.validator.constraints.NotBlank;
 import org.nrg.framework.orm.hibernate.AbstractHibernateEntity;
 
+import javax.persistence.Cacheable;
 import javax.persistence.Entity;
 import javax.persistence.Table;
 import javax.persistence.UniqueConstraint;
@@ -29,10 +28,12 @@ import java.util.Date;
 //  info on possible fixes.
 @Entity
 @Table(uniqueConstraints = @UniqueConstraint(columnNames = "name"))
-@Cache(usage = CacheConcurrencyStrategy.READ_WRITE, region = "nrg")
+@Cacheable
 @AllArgsConstructor
 @NoArgsConstructor
 public class SimpleEntity extends AbstractHibernateEntity {
+    private static final long serialVersionUID = 3584333785184537428L;
+
     @Builder
     public SimpleEntity(final String name, final String username, final String description, final Long value, final Integer total, final Float price, final Double warpSpeed, final Date disabled, final Date timestamp, final Date created, final Boolean enabled, final Long id) {
         setName(name);

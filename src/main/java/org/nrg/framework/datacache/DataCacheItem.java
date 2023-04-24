@@ -9,10 +9,9 @@
 
 package org.nrg.framework.datacache;
 
-import org.hibernate.annotations.Cache;
-import org.hibernate.annotations.CacheConcurrencyStrategy;
 import org.nrg.framework.orm.hibernate.AbstractHibernateEntity;
 
+import javax.persistence.Cacheable;
 import javax.persistence.Column;
 import javax.persistence.Entity;
 
@@ -22,7 +21,7 @@ import javax.persistence.Entity;
  * provides helper methods for de-serializing the
  */
 @Entity
-@Cache(usage = CacheConcurrencyStrategy.READ_WRITE, region = "nrg")
+@Cacheable
 public class DataCacheItem extends AbstractHibernateEntity {
     @SuppressWarnings("unused")
     public DataCacheItem() {

@@ -23,6 +23,9 @@ import org.nrg.framework.utilities.Reflection;
 import org.springframework.beans.BeansException;
 import org.springframework.beans.factory.InitializingBean;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.annotation.CacheConfig;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.CachePut;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.ApplicationContextAware;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,10 +34,15 @@ import javax.annotation.Nonnull;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
-import java.util.*;
+import java.util.Arrays;
+import java.util.Date;
+import java.util.List;
+import java.util.Map;
+import java.util.Properties;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 
+@CacheConfig(cacheNames = "xnat-entities-by-id")
 @Slf4j
 public abstract class AbstractHibernateEntityService<E extends BaseHibernateEntity, DAO extends BaseHibernateDAO<E>> extends AbstractParameterizedWorker<E> implements BaseHibernateService<E>, ApplicationContextAware, InitializingBean {
     protected AbstractHibernateEntityService() {
@@ -64,12 +72,12 @@ public abstract class AbstractHibernateEntityService<E extends BaseHibernateEnti
      *
      * @return A new entity object.
      */
+    @CachePut(key = "#result.id")
     @Override
     @Transactional
     public E newEntity(Object... parameters) {
         try {
-            Constructor<E> constructor = getConstructor(parameters);
-            E              instance    = constructor.newInstance(parameters);
+            E instance = getConstructor(parameters).newInstance(parameters);
             try {
                 Method method = getParameterizedType().getMethod("setService", AbstractHibernateEntityService.class);
                 method.invoke(instance, this);
@@ -92,6 +100,7 @@ public abstract class AbstractHibernateEntityService<E extends BaseHibernateEnti
      *
      * @see BaseHibernateService#create(BaseHibernateEntity)
      */
+    @CachePut(key = "#result.id")
     @Override
     @Transactional
     public E create(E entity) {
@@ -112,6 +121,7 @@ public abstract class AbstractHibernateEntityService<E extends BaseHibernateEnti
      *
      * @return A new entity object.
      */
+    @CachePut(key = "#result.id")
     @Override
     @Transactional
     public E create(Object... parameters) {
@@ -122,6 +132,7 @@ public abstract class AbstractHibernateEntityService<E extends BaseHibernateEnti
     /**
      * @see BaseHibernateService#retrieve(long)
      */
+    @CachePut(key = "#id")
     @Override
     @Transactional
     public E retrieve(long id) {
@@ -141,6 +152,7 @@ public abstract class AbstractHibernateEntityService<E extends BaseHibernateEnti
     /**
      * @see BaseHibernateService#get(long)
      */
+    @CachePut(key = "#id")
     @Override
     @Transactional
     public E get(long id) throws NotFoundException {
@@ -154,6 +166,8 @@ public abstract class AbstractHibernateEntityService<E extends BaseHibernateEnti
     /**
      * @see BaseHibernateService#update(BaseHibernateEntity)
      */
+    // TODO: Figure out how to replace the cache entry!
+    @CacheEvict(key = "#entity.id")
     @Override
     @Transactional
     public void update(E entity) {
@@ -164,6 +178,7 @@ public abstract class AbstractHibernateEntityService<E extends BaseHibernateEnti
     /**
      * @see BaseHibernateService#delete(BaseHibernateEntity)
      */
+    @CacheEvict(key = "#entity.id")
     @Override
     @Transactional
     public void delete(E entity) {
@@ -180,6 +195,7 @@ public abstract class AbstractHibernateEntityService<E extends BaseHibernateEnti
     /**
      * @see BaseHibernateService#delete(long)
      */
+    @CachePut(key = "#id")
     @Override
     @Transactional
     public void delete(long id) {
@@ -283,6 +299,7 @@ public abstract class AbstractHibernateEntityService<E extends BaseHibernateEnti
         return getDao().exists(parameters);
     }
 
+    @CachePut(key = "#entity.id")
     @Override
     @Transactional
     public void refresh(E entity) {
@@ -303,6 +320,7 @@ public abstract class AbstractHibernateEntityService<E extends BaseHibernateEnti
         refresh(true, entities);
     }
 
+    @CachePut(key = "#entity.id")
     @Override
     @Transactional
     public void refresh(boolean initialize, E entity) {

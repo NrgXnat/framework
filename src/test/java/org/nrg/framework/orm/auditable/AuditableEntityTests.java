@@ -14,11 +14,11 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.nrg.framework.orm.utils.TestDBUtils;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 
-import javax.inject.Inject;
 import javax.sql.DataSource;
 import java.sql.SQLException;
 import java.sql.Timestamp;
@@ -40,10 +40,20 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 @ExtendWith(SpringExtension.class)
 @ContextConfiguration(classes = AuditableEntityTestsConfiguration.class)
 public class AuditableEntityTests {
-
     public static final String FIELD_1 = "Field 1";
     public static final int    FIELD_2 = 321;
     public static final Date   FIELD_3 = new Timestamp(new Date().getTime());
+
+    private final AuditableEntityService _service;
+    private final TestDBUtils            _dbUtils;
+    private final DataSource             _dataSource;
+
+    @Autowired
+    public AuditableEntityTests(final AuditableEntityService service, final TestDBUtils dbUtils, final DataSource dataSource) {
+        _service    = service;
+        _dbUtils    = dbUtils;
+        _dataSource = dataSource;
+    }
 
     @BeforeEach
     public void clearEntities() throws SQLException {
@@ -122,11 +132,4 @@ public class AuditableEntityTests {
         results.put("DISABLED", created1.getDisabled());
         displayResults(results);
     }
-
-    @Inject
-    private TestDBUtils            _dbUtils;
-    @Inject
-    private AuditableEntityService _service;
-    @Inject
-    private DataSource             _dataSource;
 }
