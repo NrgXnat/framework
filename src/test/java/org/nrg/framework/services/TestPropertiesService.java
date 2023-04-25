@@ -9,10 +9,8 @@
 
 package org.nrg.framework.services;
 
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.nrg.framework.utilities.CacheHelper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
@@ -29,17 +27,10 @@ import static org.assertj.core.api.AssertionsForInterfaceTypes.assertThat;
 @ContextConfiguration(classes = TestPropertiesServiceConfiguration.class)
 public class TestPropertiesService {
     private final PropertiesService _service;
-    private final CacheHelper       _cacheHelper;
 
     @Autowired
-    public TestPropertiesService(final PropertiesService service, final CacheHelper cacheHelper) {
+    public TestPropertiesService(final PropertiesService service) {
         _service     = service;
-        _cacheHelper = cacheHelper;
-    }
-
-    @AfterEach
-    public void dumpCache() {
-        _cacheHelper.dumpCache();
     }
 
     @Test

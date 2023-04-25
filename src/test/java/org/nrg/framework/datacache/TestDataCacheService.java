@@ -10,12 +10,10 @@
 package org.nrg.framework.datacache;
 
 import com.google.common.collect.ImmutableMap;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.nrg.framework.configuration.FrameworkConfig;
 import org.nrg.framework.test.OrmTestConfiguration;
-import org.nrg.framework.utilities.CacheHelper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
@@ -37,11 +35,11 @@ public class TestDataCacheService {
     private static final String                  STR2      = "string2";
     private static final String                  STR3      = "string3";
     private static final String                  MAP_KEY   = "map";
-    private static final HashMap<String, String> MAP_VAL   = new HashMap<String, String>() {{
-        put(KEY1, STR1);
-        put(KEY2, STR2);
-        put(KEY3, STR3);
-    }};
+    private static final HashMap<String, String> MAP_VAL   = new HashMap<>(ImmutableMap.<String, String>builder()
+                                                                                       .put(KEY1, STR1)
+                                                                                       .put(KEY2, STR2)
+                                                                                       .put(KEY3, STR3)
+                                                                                       .build());
     private static final String                  UID1      = "1.2.3.4.5.6.7";
     private static final String                  UID2      = "2.3.4.5.6.7.8";
     private static final String                  UID3      = "3.4.5.6.7.8.9";
@@ -52,17 +50,10 @@ public class TestDataCacheService {
     private static final SimpleDateFormat        FORMATTER = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss a");
 
     private final DataCacheService _service;
-    private final CacheHelper      _cacheHelper;
 
     @Autowired
-    public TestDataCacheService(final DataCacheService service, final CacheHelper cacheHelper) {
-        _service     = service;
-        _cacheHelper = cacheHelper;
-    }
-
-    @AfterEach
-    public void dumpCache() {
-        _cacheHelper.dumpCache();
+    public TestDataCacheService(final DataCacheService service) {
+        _service = service;
     }
 
     @Test

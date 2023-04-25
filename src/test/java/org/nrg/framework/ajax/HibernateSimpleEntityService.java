@@ -12,7 +12,9 @@ package org.nrg.framework.ajax;
 import org.nrg.framework.exceptions.NrgServiceError;
 import org.nrg.framework.exceptions.NrgServiceRuntimeException;
 import org.nrg.framework.orm.hibernate.AbstractHibernateEntityService;
+import org.springframework.cache.annotation.CacheConfig;
 import org.springframework.cache.annotation.CachePut;
+import org.springframework.cache.annotation.Caching;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,8 +24,9 @@ import java.util.Optional;
 
 @Service
 @Transactional
+@CacheConfig(cacheNames = "xnat-entities-by-key")
 public class HibernateSimpleEntityService extends AbstractHibernateEntityService<SimpleEntity, SimpleEntityDAO> implements SimpleEntityService {
-    @CachePut(cacheNames = "xnat-entities-by-key", key = "#name")
+    @Caching(put = {@CachePut(key = "#name", unless = "#result == null"), @CachePut(key = "#result.id", unless = "#result == null")})
     @Override
     public SimpleEntity findByName(final String name) {
         final List<SimpleEntity> pacs = getDao().findByProperty("name", name);
@@ -48,19 +51,19 @@ public class HibernateSimpleEntityService extends AbstractHibernateEntityService
         return findAllByUsername(username).size();
     }
 
-    @CachePut(cacheNames = "xnat-entities-by-key", key = "#username")
+    @CachePut(key = "#username")
     @Override
     public List<SimpleEntity> findAllByUsername(final String username) {
         return getDao().findAllByUsername(username);
     }
 
-    @CachePut(cacheNames = "xnat-entities-by-key", key = "#username")
+    @CachePut(key = "#username")
     @Override
     public List<SimpleEntity> findAllByUsername(final String username, final @Nonnull SimpleEntityPaginatedRequest request) {
         return getDao().findAllByUsername(username, request);
     }
 
-    @CachePut(cacheNames = "xnat-entities-by-key", key = "#id")
+    @Caching(put = {@CachePut(key = "#id", unless = "#result.empty()"), @CachePut(key = "#username", unless = "#result.empty()")})
     @Override
     public Optional<SimpleEntity> findByIdAndUsername(final long id, final String username) {
         return getDao().findByIdAndUsername(id, username);

@@ -19,7 +19,6 @@ import org.nrg.framework.orm.hibernate.AggregatedAnnotationSessionFactoryBean;
 import org.nrg.framework.orm.hibernate.HibernateEntityPackageList;
 import org.nrg.framework.orm.hibernate.PrefixedPhysicalNamingStrategy;
 import org.nrg.framework.utilities.BasicXnatResourceLocator;
-import org.nrg.framework.utilities.CacheHelper;
 import org.springframework.beans.factory.FactoryBean;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -179,11 +178,6 @@ public class OrmTestConfiguration {
     @Bean
     public CacheManager cacheManager() throws IOException {
         return new JCacheCacheManager(jCacheManager());
-    }
-
-    @Bean
-    public CacheHelper cacheHelper(final CacheManager cacheManager) {
-        return new CacheHelper(cacheManager);
     }
 
     @Bean

@@ -11,10 +11,8 @@ package org.nrg.framework.orm.pacs;
 
 import com.google.common.collect.ImmutableMap;
 import lombok.extern.slf4j.Slf4j;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.nrg.framework.utilities.CacheHelper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
@@ -37,17 +35,10 @@ public class PacsEntityServiceTest {
     public static final String DICOM_ORM_STRATEGY  = "dicomOrmStrategy";
 
     private final PacsEntityService _pacsEntityService;
-    private final CacheHelper       _cacheHelper;
 
     @Autowired
-    public PacsEntityServiceTest(final PacsEntityService pacsEntityService, final CacheHelper cacheHelper) {
+    public PacsEntityServiceTest(final PacsEntityService pacsEntityService) {
         _pacsEntityService = pacsEntityService;
-        _cacheHelper       = cacheHelper;
-    }
-
-    @AfterEach
-    public void dumpCache() {
-        _cacheHelper.dumpCache();
     }
 
     @Test

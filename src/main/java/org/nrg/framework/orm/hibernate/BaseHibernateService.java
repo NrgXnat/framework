@@ -241,15 +241,6 @@ public interface BaseHibernateService<E extends BaseHibernateEntity> extends Nrg
     void refresh(List<E> entities);
 
     /**
-     * Refreshes the submitted list of entities. If any of the entities' properties have been changed elsewhere, the
-     * instances in the list are updated appropriately.
-     *
-     * @param entities The entities to be refreshed.
-     */
-    @SuppressWarnings({"unchecked", "varargs", "unused"})
-    void refresh(E... entities);
-
-    /**
      * Refreshes the submitted entity. If the entity's properties have been changed elsewhere, the submitted instance
      * is updated appropriately. The initialize parameter indicates whether the entity should be initialized prior to
      * being returned. Initialization populates any lazily initialized properties of the entity so that those properties
@@ -272,17 +263,8 @@ public interface BaseHibernateService<E extends BaseHibernateEntity> extends Nrg
     void refresh(boolean initialize, List<E> entities);
 
     /**
-     * Refreshes the submitted list of entities. If any of the entities' properties have been changed elsewhere, the
-     * instances in the list are updated appropriately. The initialize parameter indicates whether the entities should
-     * be initialized prior to being returned. Initialization populates any lazily initialized properties of the entity
-     * so that those properties can be referenced after the Hibernate session has gone out of scope.
-     *
-     * @param initialize Indicates whether the entity should be initialized prior to being returned.
-     * @param entities   The entities to be refreshed.
+     * Flushes the underlying session.
      */
-    @SuppressWarnings({"unchecked", "varargs"})
-    void refresh(boolean initialize, E... entities);
-
     void flush();
 
     /**
