@@ -9,10 +9,12 @@
 
 package org.nrg.framework.ajax;
 
+import lombok.extern.slf4j.Slf4j;
 import org.nrg.framework.exceptions.NrgServiceError;
 import org.nrg.framework.exceptions.NrgServiceRuntimeException;
+import org.nrg.framework.jcache.JCacheHelper;
 import org.nrg.framework.orm.hibernate.AbstractHibernateEntityService;
-import org.springframework.cache.annotation.CacheConfig;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.annotation.CachePut;
 import org.springframework.cache.annotation.Caching;
 import org.springframework.stereotype.Service;
@@ -24,9 +26,17 @@ import java.util.Optional;
 
 @Service
 @Transactional
-@CacheConfig(cacheNames = "xnat-entities-by-key")
+@Slf4j
 public class HibernateSimpleEntityService extends AbstractHibernateEntityService<SimpleEntity, SimpleEntityDAO> implements SimpleEntityService {
-    @Caching(put = {@CachePut(key = "#name", unless = "#result == null"), @CachePut(key = "#result.id", unless = "#result == null")})
+    @Autowired
+    public HibernateSimpleEntityService(final JCacheHelper cacheHelper) {
+        cacheHelper.createCache("simpleEntityById", Long.class, SimpleEntity.class);
+        cacheHelper.createCache("simpleEntityByName", String.class, SimpleEntity.class);
+        log.info("Created simpleEntityById and simpleEntityByName caches");
+    }
+
+    @Caching(put = {@CachePut(cacheNames = "simpleEntityById", key = "#result.id", unless = "#result == null"),
+                    @CachePut(cacheNames = "simpleEntityByName", key = "#name", unless = "#result == null")})
     @Override
     public SimpleEntity findByName(final String name) {
         final List<SimpleEntity> pacs = getDao().findByProperty("name", name);
@@ -51,19 +61,20 @@ public class HibernateSimpleEntityService extends AbstractHibernateEntityService
         return findAllByUsername(username).size();
     }
 
-    @CachePut(key = "#username")
+    @CachePut(cacheNames = "simpleEntityByName", key = "#username")
     @Override
     public List<SimpleEntity> findAllByUsername(final String username) {
         return getDao().findAllByUsername(username);
     }
 
-    @CachePut(key = "#username")
+    @CachePut(cacheNames = "simpleEntityByName", key = "#username")
     @Override
     public List<SimpleEntity> findAllByUsername(final String username, final @Nonnull SimpleEntityPaginatedRequest request) {
         return getDao().findAllByUsername(username, request);
     }
 
-    @Caching(put = {@CachePut(key = "#id", unless = "#result.empty()"), @CachePut(key = "#username", unless = "#result.empty()")})
+    @Caching(put = {@CachePut(cacheNames = "simpleEntityById", key = "#id", unless = "#result.empty()"),
+                    @CachePut(cacheNames = "simpleEntityByName", key = "#username", unless = "#result.empty()")})
     @Override
     public Optional<SimpleEntity> findByIdAndUsername(final long id, final String username) {
         return getDao().findByIdAndUsername(id, username);

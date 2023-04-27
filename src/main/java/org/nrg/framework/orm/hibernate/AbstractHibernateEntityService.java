@@ -42,9 +42,11 @@ import java.util.Properties;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 
-@CacheConfig(cacheNames = "xnat-entities-by-id")
+@CacheConfig(cacheNames = AbstractHibernateEntityService.CACHE_XNAT_ENTITIES_BY_ID)
 @Slf4j
 public abstract class AbstractHibernateEntityService<E extends BaseHibernateEntity, DAO extends BaseHibernateDAO<E>> extends AbstractParameterizedWorker<E> implements BaseHibernateService<E>, ApplicationContextAware, InitializingBean {
+    public static final String CACHE_XNAT_ENTITIES_BY_ID = "xnat-entities-by-id";
+
     protected AbstractHibernateEntityService() {
         super();
         _isAuditable = HibernateUtils.isAuditable(getParameterizedType());

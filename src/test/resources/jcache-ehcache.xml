@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  ~ web: src/main/resources/org/nrg/framework/test/xnat-cache.xml
+  ~ web: src/main/resources/org/nrg/framework/test/jcache-ehcache.xml
   ~ XNAT http://www.xnat.org
   ~ Copyright (c) 2023, Washington University School of Medicine
   ~ All Rights Reserved
@@ -43,7 +43,7 @@ turned off until that gets resolved in a better way.
         </expiry>
         <listeners>
             <listener>
-                <class>org.nrg.framework.jcache.DefaultCacheEventListener</class>
+                <class>org.nrg.framework.jcache.GenericCacheEntryListener</class>
                 <event-firing-mode>SYNCHRONOUS</event-firing-mode>
                 <event-ordering-mode>ORDERED</event-ordering-mode>
                 <events-to-fire-on>CREATED</events-to-fire-on>
@@ -66,7 +66,7 @@ turned off until that gets resolved in a better way.
         </value-type>
         <listeners>
             <listener>
-                <class>org.nrg.framework.jcache.DefaultCacheEventListener</class>
+                <class>org.nrg.framework.jcache.GenericCacheEntryListener</class>
                 <event-firing-mode>ASYNCHRONOUS</event-firing-mode>
                 <event-ordering-mode>ORDERED</event-ordering-mode>
                 <events-to-fire-on>CREATED</events-to-fire-on>

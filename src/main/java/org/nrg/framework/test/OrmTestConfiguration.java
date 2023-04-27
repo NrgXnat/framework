@@ -13,7 +13,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.hibernate.SessionFactory;
 import org.hibernate.boot.model.naming.ImplicitNamingStrategyLegacyHbmImpl;
 import org.hibernate.boot.model.naming.PhysicalNamingStrategy;
-import org.nrg.framework.jcache.DefaultHibernateEntityCacheKeyGenerator;
+import org.nrg.framework.jcache.CachingConfiguration;
 import org.nrg.framework.orm.DatabaseHelper;
 import org.nrg.framework.orm.hibernate.AggregatedAnnotationSessionFactoryBean;
 import org.nrg.framework.orm.hibernate.HibernateEntityPackageList;
@@ -24,12 +24,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.beans.factory.config.PropertiesFactoryBean;
-import org.springframework.cache.CacheManager;
-import org.springframework.cache.annotation.EnableCaching;
-import org.springframework.cache.interceptor.KeyGenerator;
-import org.springframework.cache.jcache.JCacheCacheManager;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.datasource.SimpleDriverDataSource;
@@ -39,23 +36,25 @@ import org.springframework.transaction.annotation.EnableTransactionManagement;
 import org.springframework.transaction.support.ResourceTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import javax.cache.Caching;
-import javax.cache.spi.CachingProvider;
 import javax.persistence.EntityManager;
 import javax.sql.DataSource;
 import java.io.IOException;
-import java.net.URI;
 import java.sql.Driver;
 import java.util.List;
 import java.util.Properties;
+
+import static org.nrg.framework.jcache.JCacheHelper.JCACHE_PROVIDER_DEFAULT;
+import static org.nrg.framework.jcache.JCacheHelper.JCACHE_PROVIDER_ENV;
+import static org.nrg.framework.jcache.JCacheHelper.JCACHE_URI_DEFAULT;
+import static org.nrg.framework.jcache.JCacheHelper.JCACHE_URI_ENV;
 
 /**
  * Provides a re-usable test configuration for setting up in-memory ORM environment. This shouldn't be used in
  * production code and should eventually be refactored into an NRG test tools library.
  */
 @Configuration
+@Import(CachingConfiguration.class)
 @EnableTransactionManagement
-@EnableCaching
 @Slf4j
 public class OrmTestConfiguration {
     @Value("${jdbc.driver.class:org.h2.Driver}")
@@ -78,9 +77,9 @@ public class OrmTestConfiguration {
     private boolean _useQueryCache;
     @Value("${hibernate.cache.region.factory_class:org.hibernate.cache.jcache.internal.JCacheRegionFactory}")
     private String  _regionFactoryClass;
-    @Value("${hibernate.javax.cache.provider:org.ehcache.jsr107.EhcacheCachingProvider}")
+    @Value("${" + JCACHE_PROVIDER_ENV + ":" + JCACHE_PROVIDER_DEFAULT + "}")
     private String  _cacheProvider;
-    @Value("${hibernate.javax.cache.uri:org/nrg/framework/test/xnat-cache.xml}")
+    @Value("${" + JCACHE_URI_ENV + ":" + JCACHE_URI_DEFAULT + "}")
     private String  _cacheUri;
 
     @Bean
@@ -164,24 +163,5 @@ public class OrmTestConfiguration {
     @Bean
     public DatabaseHelper databaseHelper(final NamedParameterJdbcTemplate template, final TransactionTemplate transactionTemplate) {
         return new DatabaseHelper(template, transactionTemplate);
-    }
-
-    @Bean
-    public javax.cache.CacheManager jCacheManager() throws IOException {
-        URI uri = BasicXnatResourceLocator.getResource(_cacheUri).getURI();
-        log.info("Using URI {} for cache URI", uri);
-
-        final CachingProvider provider = Caching.getCachingProvider();
-        return provider.getCacheManager(uri, getClass().getClassLoader());
-    }
-
-    @Bean
-    public CacheManager cacheManager() throws IOException {
-        return new JCacheCacheManager(jCacheManager());
-    }
-
-    @Bean
-    public KeyGenerator entityCacheKeyGenerator() {
-        return new DefaultHibernateEntityCacheKeyGenerator();
     }
 }

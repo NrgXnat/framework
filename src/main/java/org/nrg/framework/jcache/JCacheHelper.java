@@ -1,0 +1,112 @@
+package org.nrg.framework.jcache;
+
+import lombok.Getter;
+import lombok.experimental.Accessors;
+import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
+import org.nrg.framework.generics.GenericUtils;
+import org.nrg.framework.orm.hibernate.AbstractHibernateEntityService;
+import org.nrg.framework.orm.hibernate.BaseHibernateEntity;
+import org.redisson.config.Config;
+import org.redisson.jcache.configuration.RedissonConfiguration;
+import org.springframework.beans.factory.InitializingBean;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.cache.CacheManager;
+import org.springframework.cache.jcache.JCacheCacheManager;
+import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
+import org.springframework.stereotype.Service;
+
+import javax.cache.Cache;
+import javax.cache.configuration.FactoryBuilder;
+import javax.cache.configuration.MutableCacheEntryListenerConfiguration;
+import javax.cache.configuration.MutableConfiguration;
+import javax.cache.expiry.CreatedExpiryPolicy;
+import javax.cache.expiry.Duration;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.List;
+import java.util.Properties;
+import java.util.function.Predicate;
+
+@Service
+@Getter
+@Accessors(prefix = "_")
+@Slf4j
+public class JCacheHelper implements InitializingBean {
+    public static final Predicate<String> IS_REDISSON               = cacheUri -> StringUtils.containsIgnoreCase(cacheUri, "redisson");
+    public static final String            EHCACHE_PROVIDER_DEFAULT  = "org.ehcache.jsr107.EhcacheCachingProvider";
+    public static final String            EHCACHE_URI_DEFAULT       = "jcache-ehcache.xml";
+    public static final String            REDISSON_PROVIDER_DEFAULT = "org.redisson.jcache.JCachingProvider";
+    public static final String            REDISSON_URI_DEFAULT      = "jcache-redisson.yaml";
+    public static final String            JCACHE_PROVIDER_DEFAULT   = EHCACHE_PROVIDER_DEFAULT;
+    public static final String            JCACHE_PROVIDER_ENV       = "hibernate.javax.cache.provider";
+    public static final String            JCACHE_URI_DEFAULT        = EHCACHE_URI_DEFAULT;
+    public static final String            JCACHE_URI_ENV            = "hibernate.javax.cache.uri";
+
+    private final CacheManager _springCacheManager;
+    private final String       _cacheUri;
+    private final Config       _redissonConfig;
+
+    @Autowired
+    public JCacheHelper(final CacheManager springCacheManager, final @Qualifier("hibernateProperties") Properties properties) throws IOException {
+        _springCacheManager = springCacheManager;
+        _cacheUri           = properties.getProperty(JCACHE_URI_ENV, JCACHE_URI_DEFAULT);
+        _redissonConfig     = isRedissonConfigured() ? createRedissonConfig() : null;
+    }
+
+    public static String getCachingProviderClass(final String cacheUri) {
+        return IS_REDISSON.test(cacheUri)
+               ? JCacheHelper.REDISSON_PROVIDER_DEFAULT
+               : JCacheHelper.EHCACHE_PROVIDER_DEFAULT;
+    }
+
+    @Override
+    public void afterPropertiesSet() throws Exception {
+        if (getCache(AbstractHibernateEntityService.CACHE_XNAT_ENTITIES_BY_ID) == null) {
+            createCache(AbstractHibernateEntityService.CACHE_XNAT_ENTITIES_BY_ID, Object.class, BaseHibernateEntity.class);
+        }
+    }
+
+    public javax.cache.CacheManager getJCacheCacheManager() {
+        return ((JCacheCacheManager) _springCacheManager).getCacheManager();
+    }
+
+    public Cache<?, ?> getCache(final String name) {
+        return getJCacheCacheManager().getCache(name);
+    }
+
+    public List<String> getCacheNames() {
+        return GenericUtils.convertToTypedList(getJCacheCacheManager().getCacheNames());
+    }
+
+    @SuppressWarnings("SameParameterValue")
+    public <K, V> Cache<K, V> createCache(final String cacheName, final Class<K> keyType, final Class<V> valueType) {
+        log.debug("Creating cache {} with key type {} and value type {}", cacheName, keyType, valueType);
+        final Cache<K, V> cache = getJCacheCacheManager().createCache(cacheName, getConfiguration(keyType, valueType));
+        cache.registerCacheEntryListener(new MutableCacheEntryListenerConfiguration<>(new FactoryBuilder.SingletonFactory<>(new GenericCacheEntryListener<>()),
+                                                                                      new FactoryBuilder.SingletonFactory<>(new GenericCacheEntryEventFilter<>()),
+                                                                                      false, false));
+        return cache;
+    }
+
+    @SuppressWarnings("SameParameterValue")
+    private <K, V> javax.cache.configuration.Configuration<K, V> getConfiguration(final Class<K> keyType, final Class<V> valueType) {
+        log.debug("Creating cache configuration for key type {} and value type {}", keyType, valueType);
+        MutableConfiguration<K, V> jcacheConfig = new MutableConfiguration<>();
+        jcacheConfig.setExpiryPolicyFactory(CreatedExpiryPolicy.factoryOf(Duration.TEN_MINUTES))
+                    .setStatisticsEnabled(true)
+                    .setManagementEnabled(true);
+        return _redissonConfig == null ? jcacheConfig : RedissonConfiguration.fromConfig(_redissonConfig, jcacheConfig);
+    }
+
+    private boolean isRedissonConfigured() {
+        return IS_REDISSON.test(_cacheUri);
+    }
+
+    private Config createRedissonConfig() throws IOException {
+        try (InputStream inputStream = new PathMatchingResourcePatternResolver().getResource(_cacheUri).getURI().toURL().openStream()) {
+            return Config.fromYAML(inputStream);
+        }
+    }
+}

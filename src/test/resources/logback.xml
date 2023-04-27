@@ -16,7 +16,7 @@
         <appender-ref ref="console"/>
         <appender-ref ref="framework"/>
     </root>
-    <logger name="org.nrg.framework.jcache.DefaultCacheEventListener" additivity="false" level="INFO">
+    <logger name="org.nrg.framework.jcache.GenericCacheEntryListener" additivity="false" level="INFO">
         <appender-ref ref="console"/>
         <appender-ref ref="framework"/>
     </logger>
