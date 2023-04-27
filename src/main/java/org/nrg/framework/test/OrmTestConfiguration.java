@@ -40,7 +40,9 @@ import javax.persistence.EntityManager;
 import javax.sql.DataSource;
 import java.io.IOException;
 import java.sql.Driver;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Properties;
 
 import static org.nrg.framework.jcache.JCacheHelper.JCACHE_PROVIDER_DEFAULT;
@@ -116,6 +118,8 @@ public class OrmTestConfiguration {
         properties.setProperty("hibernate.javax.cache.uri", BasicXnatResourceLocator.getResource(_cacheUri).getURI().toString());
         properties.setProperty("hibernate.javax.cache.missing_cache_strategy", "create");
 
+        getExtraHibernateProperties().forEach(properties::setProperty);
+
         final PropertiesFactoryBean bean = new PropertiesFactoryBean();
         bean.setProperties(properties);
         return bean;
@@ -163,5 +167,15 @@ public class OrmTestConfiguration {
     @Bean
     public DatabaseHelper databaseHelper(final NamedParameterJdbcTemplate template, final TransactionTemplate transactionTemplate) {
         return new DatabaseHelper(template, transactionTemplate);
+    }
+
+    /**
+     * This is provided as a hook to allow downstream projects to add properties to the Hibernate properties
+     * configuration. The default implementation returns an empty map.
+     *
+     * @return A map of properties and values to add to the Hibernate properties configuration.
+     */
+    protected Map<String, String> getExtraHibernateProperties() {
+        return Collections.emptyMap();
     }
 }
