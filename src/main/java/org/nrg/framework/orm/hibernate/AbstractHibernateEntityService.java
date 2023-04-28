@@ -62,7 +62,7 @@ public abstract class AbstractHibernateEntityService<E extends BaseHibernateEnti
     /**
      * {@inheritDoc}
      */
-    @CachePut(key = "#result.id")
+    @CachePut(key = "#root.targetClass.name + ':' + #result.id")
     @Override
     @Transactional
     public E newEntity(Object... parameters) {
@@ -86,7 +86,7 @@ public abstract class AbstractHibernateEntityService<E extends BaseHibernateEnti
     /**
      * {@inheritDoc}
      */
-    @CachePut(key = "#result.id")
+    @CachePut(key = "#root.targetClass.name + ':' + #result.id")
     @Override
     @Transactional
     public E create(E entity) {
@@ -98,7 +98,7 @@ public abstract class AbstractHibernateEntityService<E extends BaseHibernateEnti
     /**
      * {@inheritDoc}
      */
-    @CachePut(key = "#result.id")
+    @CachePut(key = "#root.targetClass.name + ':' + #result.id")
     @Override
     @Transactional
     public E create(Object... parameters) {
@@ -109,7 +109,7 @@ public abstract class AbstractHibernateEntityService<E extends BaseHibernateEnti
     /**
      * {@inheritDoc}
      */
-    @CachePut(key = "#id", unless = "#result == null")
+    @CachePut(key = "#root.targetClass.name + ':' + #id", unless = "#result == null")
     @Override
     @Transactional
     public E retrieve(long id) {
@@ -129,7 +129,7 @@ public abstract class AbstractHibernateEntityService<E extends BaseHibernateEnti
     /**
      * {@inheritDoc}
      */
-    @CachePut(key = "#id", unless = "#result == null")
+    @CachePut(key = "#root.targetClass.name + ':' + #id", unless = "#result == null")
     @Override
     @Transactional
     public E get(long id) throws NotFoundException {
@@ -144,7 +144,7 @@ public abstract class AbstractHibernateEntityService<E extends BaseHibernateEnti
      * {@inheritDoc}
      */
     // TODO: Figure out how to replace the cache entry!
-    @CacheEvict(key = "#entity.id")
+    @CacheEvict(key = "#root.targetClass.name + ':' + #entity.id")
     @Override
     @Transactional
     public void update(E entity) {
@@ -155,7 +155,7 @@ public abstract class AbstractHibernateEntityService<E extends BaseHibernateEnti
     /**
      * {@inheritDoc}
      */
-    @CacheEvict(key = "#entity.id")
+    @CacheEvict(key = "#root.targetClass.name + ':' + #entity.id")
     @Override
     @Transactional
     public void delete(E entity) {
@@ -172,7 +172,7 @@ public abstract class AbstractHibernateEntityService<E extends BaseHibernateEnti
     /**
      * {@inheritDoc}
      */
-    @CachePut(key = "#id")
+    @CacheEvict(key = "#root.targetClass.name + ':' + #id")
     @Override
     @Transactional
     public void delete(long id) {
@@ -294,7 +294,7 @@ public abstract class AbstractHibernateEntityService<E extends BaseHibernateEnti
     /**
      * {@inheritDoc}
      */
-    @CachePut(key = "#entity.id")
+    @CachePut(key = "#root.targetClass.name + ':' + #entity.id")
     @Override
     @Transactional
     public void refresh(E entity) {
@@ -313,7 +313,7 @@ public abstract class AbstractHibernateEntityService<E extends BaseHibernateEnti
     /**
      * {@inheritDoc}
      */
-    @CachePut(key = "#entity.id")
+    @CachePut(key = "#root.targetClass.name + ':' + #entity.id")
     @Override
     @Transactional
     public void refresh(boolean initialize, E entity) {

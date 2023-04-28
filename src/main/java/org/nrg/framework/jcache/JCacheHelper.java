@@ -64,7 +64,7 @@ public class JCacheHelper implements InitializingBean {
     @Override
     public void afterPropertiesSet() throws Exception {
         if (getCache(AbstractHibernateEntityService.CACHE_XNAT_ENTITIES_BY_ID) == null) {
-            createCache(AbstractHibernateEntityService.CACHE_XNAT_ENTITIES_BY_ID, Object.class, BaseHibernateEntity.class);
+            createCache(AbstractHibernateEntityService.CACHE_XNAT_ENTITIES_BY_ID, String.class, BaseHibernateEntity.class);
         }
     }
 

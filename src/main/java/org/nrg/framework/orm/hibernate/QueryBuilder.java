@@ -16,6 +16,7 @@ import javax.persistence.criteria.CriteriaBuilder;
 import javax.persistence.criteria.CriteriaQuery;
 import javax.persistence.criteria.Expression;
 import javax.persistence.criteria.Order;
+import javax.persistence.criteria.Path;
 import javax.persistence.criteria.Predicate;
 import javax.persistence.criteria.Root;
 import javax.persistence.metamodel.Attribute;
@@ -64,12 +65,21 @@ public class QueryBuilder<E extends BaseHibernateEntity> {
                : getBuilder().desc(getBuilder().literal(sortColumn));
     }
 
+    public CriteriaQuery<E> where(final Expression<Boolean> restriction) {
+        return getQuery().where(restriction);
+    }
+
+    public CriteriaQuery<E> where(final Predicate... restrictions) {
+        return getQuery().where(restrictions);
+    }
+
     public Predicate eq(String property, Object value) {
-        return _builder.equal(_root.get(property), value);
+        Path<Object> expression = _root.get(property);
+        return Objects.nonNull(value) ? _builder.equal(expression, value) : _builder.isNull(expression);
     }
 
     public Predicate ne(String property, Object value) {
-        return _builder.notEqual(_root.get(property), value);
+        return not(eq(property, value));
     }
 
     public Predicate lt(String property, Object value) {
@@ -241,7 +251,7 @@ public class QueryBuilder<E extends BaseHibernateEntity> {
 
     private Predicate[] mapToPredicates(Map<String, Object> properties) {
         return properties.entrySet().stream()
-                         .map(entry -> getBuilder().equal(getRoot().get(entry.getKey()), entry.getValue()))
+                         .map(entry -> eq(entry.getKey(), entry.getValue()))
                          .toArray(Predicate[]::new);
     }
 

@@ -9,6 +9,8 @@
 
 package org.nrg.framework.constants;
 
+import org.apache.commons.lang3.StringUtils;
+
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
@@ -34,6 +36,10 @@ public enum Scope {
         return Site;
     }
 
+    public static Scope getEntityScope(final Scope scope, final String entityId) {
+        return scope == null ? null : (StringUtils.isBlank(entityId) ? Scope.Site : scope);
+    }
+
     public static Scope getScope(final String code) {
         if (_scopes.isEmpty()) {
             synchronized (Scope.class) {
@@ -45,6 +51,7 @@ public enum Scope {
         return _scopes.get(code);
     }
 
+    @SuppressWarnings("unused")
     public static Set<String> getCodes() {
         if (_scopes.isEmpty()) {
             getScope("site");
@@ -52,6 +59,7 @@ public enum Scope {
         return _scopes.keySet();
     }
 
+    @SuppressWarnings("unused")
     public static String encode(final Scope scope, final String entityId) {
         if (scope == Site) {
             return Site.code();
@@ -59,16 +67,18 @@ public enum Scope {
         return String.format("%s:%s", scope.code(), entityId);
     }
 
+    @SuppressWarnings("unused")
     public static Map<String, String> decode(final String association) {
-        final String[] atoms = association.split(":", 2);
-        final Scope scope = Scope.getScope(atoms[0]);
-        final String entityId = atoms.length == 1 ? null : atoms[1];
-        Map<String, String> items = new HashMap<>();
+        final String[]      atoms    = association.split(":", 2);
+        final Scope         scope    = Scope.getScope(atoms[0]);
+        final String        entityId = atoms.length == 1 ? null : atoms[1];
+        Map<String, String> items    = new HashMap<>();
         items.put("scope", scope.code());
         items.put("entityId", entityId);
         return items;
     }
 
     private static final Map<String, Scope> _scopes = new ConcurrentHashMap<>();
+
     private final String _code;
 }

@@ -9,7 +9,6 @@
 
 package org.nrg.framework.orm.hibernate;
 
-import com.google.common.collect.ImmutableMap;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.tuple.Pair;
 import org.apache.commons.text.StringSubstitutor;
@@ -47,7 +46,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-@SuppressWarnings("CommentedOutCode")
 @Slf4j
 public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extends AbstractParameterizedWorker<E> implements BaseHibernateDAO<E> {
     public static final String DEFAULT_CACHE_REGION = "nrg";
@@ -216,11 +214,11 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
                                   : criteriaBuilder.desc(sortColumn));
         } else {
             criteriaQuery.orderBy(request.getSortBys()
-                                                  .stream()
-                                                  .map(pair -> pair.getKey() == PaginatedRequest.SortDir.ASC
-                                                               ? criteriaBuilder.asc(root.get(pair.getValue()))
-                                                               : criteriaBuilder.desc(root.get(pair.getValue())))
-                                                  .collect(Collectors.toList()));
+                                         .stream()
+                                         .map(pair -> pair.getKey() == PaginatedRequest.SortDir.ASC
+                                                      ? criteriaBuilder.asc(root.get(pair.getValue()))
+                                                      : criteriaBuilder.desc(root.get(pair.getValue())))
+                                         .collect(Collectors.toList()));
         }
 
         final Query<E> query    = getSession().createQuery(criteriaQuery);
@@ -271,7 +269,7 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
     @Override
     @Nonnull
     public List<E> findByProperty(final String property, final Object value) {
-        return findByProperties(ImmutableMap.of(property, value));
+        return findByProperties(parameters(property, value));
     }
 
     @Override
@@ -286,11 +284,9 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
         if (_isAuditable) {
             properties.putIfAbsent("enabled", true);
         }
-        CriteriaBuilder  criteriaBuilder = _entityManager.getCriteriaBuilder();
-        CriteriaQuery<E> criteriaQuery   = criteriaBuilder.createQuery(getParameterizedType());
-        Root<E>          root            = criteriaQuery.from(_entityType);
-        criteriaQuery.select(root).where(criteriaBuilder.and(properties.entrySet().stream().map(entry -> criteriaBuilder.equal(root.get(entry.getKey()), entry.getValue())).toArray(Predicate[]::new)));
-        Query<E> query = getSession().createQuery(criteriaQuery);
+        final QueryBuilder<E> builder = newQueryBuilder();
+        builder.where(builder.and(properties));
+        Query<E> query = getSession().createQuery(builder.getQuery());
         if (offset != 0) {
             query.setFirstResult(offset);
         }
@@ -298,11 +294,6 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
             query.setMaxResults(pageSize);
         }
         return query.getResultList();
-        /*
-        QueryBuilder<E> queryBuilder = newQueryBuilder();
-        queryBuilder.and(properties);
-        return emptyToNull(getSession().createQuery(queryBuilder.getQuery()).getResultList());
-        */
     }
 
     @Override
@@ -379,7 +370,7 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
     }
 
     /**
-     * @see BaseHibernateDAO#refresh(boolean, BaseHibernateEntity)
+     * {@inheritDoc}
      */
     @Override
     public void refresh(final boolean initialize, final E entity) {
@@ -422,19 +413,35 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
     }
 
     protected static Map<String, Object> parameters(final String property, final Object value) {
-        return ImmutableMap.of(property, value);
+        return parameterMap(property, value);
     }
 
     protected static Map<String, Object> parameters(final String property1, final Object value1, final String property2, final Object value2) {
-        return ImmutableMap.of(property1, value1, property2, value2);
+        return parameterMap(property1, value1, property2, value2);
     }
 
     protected static Map<String, Object> parameters(final String property1, final Object value1, final String property2, final Object value2, final String property3, final Object value3) {
-        return ImmutableMap.of(property1, value1, property2, value2, property3, value3);
+        return parameterMap(property1, value1, property2, value2, property3, value3);
     }
 
     protected static Map<String, Object> parameters(final String property1, final Object value1, final String property2, final Object value2, final String property3, final Object value3, final String property4, final Object value4) {
-        return ImmutableMap.of(property1, value1, property2, value2, property3, value3, property4, value4);
+        return parameterMap(property1, value1, property2, value2, property3, value3, property4, value4);
+    }
+
+    protected static Map<String, Object> parameters(final String property1, final Object value1, final String property2, final Object value2, final String property3, final Object value3, final String property4, final Object value4, final String property5, final Object value5) {
+        return parameterMap(property1, value1, property2, value2, property3, value3, property4, value4, property5, value5);
+    }
+
+    protected static Map<String, Object> parameters(final String property1, final Object value1, final String property2, final Object value2, final String property3, final Object value3, final String property4, final Object value4, final String property5, final Object value5, final String property6, final Object value6) {
+        return parameterMap(property1, value1, property2, value2, property3, value3, property4, value4, property5, value5, property6, value6);
+    }
+
+    protected static Map<String, Object> parameters(final String property1, final Object value1, final String property2, final Object value2, final String property3, final Object value3, final String property4, final Object value4, final String property5, final Object value5, final String property6, final Object value6, final String property7, final Object value7) {
+        return parameterMap(property1, value1, property2, value2, property3, value3, property4, value4, property5, value5, property6, value6, property7, value7);
+    }
+
+    protected static Map<String, Object> parameters(final String property1, final Object value1, final String property2, final Object value2, final String property3, final Object value3, final String property4, final Object value4, final String property5, final Object value5, final String property6, final Object value6, final String property7, final Object value7, final String property8, final Object value8) {
+        return parameterMap(property1, value1, property2, value2, property3, value3, property4, value4, property5, value5, property6, value6, property7, value7, property8, value8);
     }
 
     protected List<E> findAllImpl(boolean filterByEnabled) {
@@ -570,6 +577,17 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
         return type.isAnnotationPresent(org.hibernate.annotations.Cache.class)
                ? type.getAnnotation(org.hibernate.annotations.Cache.class).region()
                : DEFAULT_CACHE_REGION;
+    }
+
+    private static Map<String, Object> parameterMap(Object... parameters) {
+        if (parameters.length % 2 != 0) {
+            throw new RuntimeException("The number of parameters must be even");
+        }
+        final Map<String, Object> parameterMap = new HashMap<>();
+        for (int index = 0; index < parameters.length; index += 2) {
+            parameterMap.put((String) parameters[index], parameters[index + 1]);
+        }
+        return parameterMap;
     }
 
     private static String getHqlExistsComponent(final String hqlExistsBody, final String type, final String name) {

@@ -4,6 +4,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.nrg.framework.generics.GenericUtils;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cache.annotation.EnableCaching;
+import org.springframework.cache.interceptor.KeyGenerator;
 import org.springframework.cache.jcache.JCacheCacheManager;
 import org.springframework.cache.jcache.config.JCacheConfigurerSupport;
 import org.springframework.context.annotation.Bean;
@@ -30,6 +31,11 @@ public class CachingConfiguration extends JCacheConfigurerSupport {
     @Override
     public org.springframework.cache.CacheManager cacheManager() {
         return new JCacheCacheManager(getCachingProvider().getCacheManager());
+    }
+
+    @Bean
+    public KeyGenerator defaultHibernateEntityCacheKeyGenerator() {
+        return new DefaultHibernateEntityCacheKeyGenerator();
     }
 
     private CachingProvider getCachingProvider() {
