@@ -44,6 +44,6 @@ public class CachingConfiguration extends JCacheConfigurerSupport {
         if (providers.size() == 1) {
             return Caching.getCachingProvider();
         }
-        return Caching.getCachingProvider(JCacheHelper.getCachingProviderClass(_cacheProvider));
+        return Caching.getCachingProvider(_cacheProvider);
     }
 }

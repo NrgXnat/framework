@@ -45,12 +45,14 @@ public class JCacheHelper implements InitializingBean {
     public static final String            JCACHE_URI_ENV            = "hibernate.javax.cache.uri";
 
     private final CacheManager _springCacheManager;
+    private final String       _cacheProvider;
     private final String       _cacheUri;
     private final Config       _redissonConfig;
 
     @Autowired
     public JCacheHelper(final CacheManager springCacheManager, final @Qualifier("hibernateProperties") Properties properties) throws IOException {
         _springCacheManager = springCacheManager;
+        _cacheProvider      = properties.getProperty(JCACHE_PROVIDER_ENV, JCACHE_PROVIDER_DEFAULT);
         _cacheUri           = properties.getProperty(JCACHE_URI_ENV, JCACHE_URI_DEFAULT);
         _redissonConfig     = isRedissonConfigured() ? createRedissonConfig() : null;
     }
