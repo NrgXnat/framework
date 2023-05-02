@@ -37,6 +37,7 @@ import java.util.function.Predicate;
 import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import static org.reflections.ReflectionUtils.*;
@@ -294,8 +295,18 @@ public class Reflection {
     }
 
     @SafeVarargs
+    public static Map<String, Class<?>>  getProperties(final Class<?> clazz, final Predicate<? super Method>... predicates) {
+        return getProperties(clazz, null, predicates);
+    }
+
+    @SafeVarargs
     public static List<Method> getGetters(final Class<?> clazz, final Predicate<? super Method>... predicates) {
         return getGetters(clazz, null, predicates);
+    }
+
+    @SafeVarargs
+    public static Map<String, Class<?>> getProperties(final Class<?> clazz, final Class<?> terminator, final Predicate<? super Method>... predicates) {
+        return getGetters(clazz, terminator, predicates).stream().collect(Collectors.toMap(method -> PropertiesUtils.propertize(method.getName()), Method::getReturnType));
     }
 
     @SuppressWarnings("unchecked")

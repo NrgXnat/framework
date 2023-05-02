@@ -65,6 +65,14 @@ public class QueryBuilder<E extends BaseHibernateEntity> {
                : getBuilder().desc(getBuilder().literal(sortColumn));
     }
 
+    public <T> Set<T> distinct(final Class<T> columnType, final String columnName) {
+        CriteriaQuery<T> query  = _builder.createQuery(columnType);
+        Root<E>          root   = query.from(getEntityType());
+        Path<T>          column = root.get(columnName);
+        query.distinct(true).select(column);
+        return getEntityManager().createQuery(query).getResultStream().collect(Collectors.toSet());
+    }
+
     public CriteriaQuery<E> where(final Expression<Boolean> restriction) {
         return getQuery().where(restriction);
     }

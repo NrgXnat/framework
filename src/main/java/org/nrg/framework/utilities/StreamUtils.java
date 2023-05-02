@@ -187,9 +187,7 @@ public class StreamUtils {
 
     @SafeVarargs
     public static <T> List<T> asList(T first, T... others) {
-        List<T> list = Arrays.asList(others);
-        list.add(0, first);
-        return list;
+        return Stream.concat(Stream.of(first), Arrays.stream(others)).collect(Collectors.toList());
     }
 
     private static <K, V> Map<K, V> reduceMapByKey(final Map<K, V> map, final Predicate<Map.Entry<K, V>> predicate) {

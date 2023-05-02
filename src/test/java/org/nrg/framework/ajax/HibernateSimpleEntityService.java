@@ -67,14 +67,14 @@ public class HibernateSimpleEntityService extends AbstractHibernateEntityService
         return getDao().findAllByUsername(username);
     }
 
-    @CachePut(cacheNames = "simpleEntityByName", key = "#username")
+    @CachePut(cacheNames = "simpleEntityByName", key = "#username", unless = "#result.empty")
     @Override
     public List<SimpleEntity> findAllByUsername(final String username, final @Nonnull SimpleEntityPaginatedRequest request) {
         return getDao().findAllByUsername(username, request);
     }
 
-    @Caching(put = {@CachePut(cacheNames = "simpleEntityById", key = "#id", unless = "#result.empty()"),
-                    @CachePut(cacheNames = "simpleEntityByName", key = "#username", unless = "#result.empty()")})
+    @Caching(put = {@CachePut(cacheNames = "simpleEntityById", key = "#id", unless = "#result == null"),
+                    @CachePut(cacheNames = "simpleEntityByName", key = "#username", unless = "#result == null")})
     @Override
     public Optional<SimpleEntity> findByIdAndUsername(final long id, final String username) {
         return getDao().findByIdAndUsername(id, username);

@@ -39,6 +39,7 @@ import java.util.Date;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 
@@ -289,6 +290,15 @@ public abstract class AbstractHibernateEntityService<E extends BaseHibernateEnti
     @Override
     public boolean exists(final Map<String, Object> parameters) {
         return getDao().exists(parameters);
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Transactional
+    @Override
+    public <T> Set<T> distinct(final Class<T> columnType, final String columnName) {
+        return getDao().distinct(columnType, columnName);
     }
 
     /**

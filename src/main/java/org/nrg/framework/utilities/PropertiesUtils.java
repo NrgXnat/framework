@@ -5,6 +5,9 @@ import org.apache.commons.lang3.StringUtils;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Properties;
+import java.util.regex.Matcher;
+
+import static org.nrg.framework.utilities.Reflection.PATTERN_PROPERTY;
 
 public class PropertiesUtils {
     private PropertiesUtils() {
@@ -58,5 +61,13 @@ public class PropertiesUtils {
             map.put(items[index].toString(), items[index + 1]);
         }
         return map;
+    }
+
+    public static String propertize(final String name) {
+        final Matcher matcher = PATTERN_PROPERTY.matcher(name);
+        if (!matcher.matches()) {
+            return name;
+        }
+        return StringUtils.uncapitalize(matcher.group("property"));
     }
 }

@@ -26,6 +26,7 @@ import org.nrg.framework.ajax.hibernate.HibernateFilter;
 import org.nrg.framework.ajax.hibernate.HibernatePaginatedRequest;
 import org.nrg.framework.generics.AbstractParameterizedWorker;
 import org.nrg.framework.generics.GenericUtils;
+import org.nrg.framework.utilities.Reflection;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import javax.annotation.Nonnull;
@@ -44,6 +45,7 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -57,9 +59,13 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
     private final boolean _isAuditable;
     private final String  _cacheRegion;
 
-    private SessionFactory _factory;
-    private EntityManager  _entityManager;
-    private EntityType<E>  _entityType;
+    private       SessionFactory        _factory;
+    private       EntityManager         _entityManager;
+    private       EntityType<E>         _entityType;
+    @SuppressWarnings({"FieldCanBeLocal", "unused"})
+    private final Map<String, Class<?>> _propertyTypes;
+    // TODO: We should be able to use the property types map to inform the
+    //  column type(s) as in #distinct(), but how to do so with parameterization?
 
     protected AbstractHibernateDAO() {
         this(null, null);
@@ -87,6 +93,7 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
         _isAuditable   = HibernateUtils.isAuditable(parameterizedType);
         _cacheRegion   = extractCacheRegion(parameterizedType);
         _hqlExistsBody = getHqlExistsComponent(HQL_EXISTS_BODY, "type", parameterizedType.getName());
+        _propertyTypes = Reflection.getProperties(parameterizedType);
     }
 
     /**
@@ -126,8 +133,12 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
     @Override
     public void update(final E entity) {
         // TODO: When JPA persistence lifecycle support is working, remove explicit timestamp update.
-        entity.setTimestamp(new Date());
-        getSession().update(entity);
+        // entity.setTimestamp(new Date());
+        try {
+            getSession().update(entity);
+        } catch (NonUniqueObjectException e) {
+            getSession().merge(entity);
+        }
     }
 
     /**
@@ -305,6 +316,15 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
         return matches.isEmpty() ? null : matches.get(0);
     }
 
+    @Override
+    public E findByUniqueProperties(final Map<String, Object> properties) {
+        List<E> matches = findByProperties(properties);
+        if (matches.size() > 1) {
+            throw new RuntimeException("The specified properties " + String.join(", ", properties.keySet()) + " are not a unique constraint!");
+        }
+        return matches.isEmpty() ? null : matches.get(0);
+    }
+
     /**
      * @see BaseHibernateDAO#findById(long)
      */
@@ -367,6 +387,16 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
         }
         log.debug("Composed HQL query '{}' with parameters: {}", query, parameters);
         return getSession().createQuery(query.toString()).setProperties(parameters).uniqueResult() != null;
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public <T> Set<T> distinct(final Class<T> columnType, final String columnName) {
+        CriteriaQuery<T> query = _entityManager.getCriteriaBuilder().createQuery(columnType);
+        query.select(query.from(getParameterizedType()).get(columnName));
+        return getSession().createQuery(query).getResultStream().collect(Collectors.toSet());
     }
 
     /**

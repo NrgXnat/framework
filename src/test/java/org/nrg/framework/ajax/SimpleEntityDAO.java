@@ -39,7 +39,10 @@ public class SimpleEntityDAO extends AbstractHibernateDAO<SimpleEntity> {
 
     public Optional<SimpleEntity> findByIdAndUsername(final long id, final String username) {
         final SimpleEntity entity = findById(id);
-        return entity == null || !StringUtils.equals(username, entity.getUsername()) ? Optional.empty() : Optional.of(entity);
+        if (entity == null || !StringUtils.equals(username, entity.getUsername()))  {
+            return Optional.empty();
+        }
+        return Optional.of(entity);
     }
 
     private static SimpleEntityPaginatedRequest getUnpaginatedRequest() {

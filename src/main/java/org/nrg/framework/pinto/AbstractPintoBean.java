@@ -563,42 +563,32 @@ public abstract class AbstractPintoBean {
 
         switch (ArgCount) {
             case StandAlone:
-                if (log.isDebugEnabled()) {
-                    log.debug("Found parameter {} specified as StandAlone parameter, comes with {} arguments", parameterId, argCount);
-                }
+                log.debug("Found parameter {} specified as StandAlone parameter, comes with {} arguments", parameterId, argCount);
                 if (argCount > 0) {
                     throw new PintoException(PintoExceptionType.SyntaxFormat, "The parameter " + parameterId + " does not accept any arguments.");
                 }
                 break;
             case OneArgument:
-                if (log.isDebugEnabled()) {
-                    log.debug("Found parameter {} specified as OneArgument parameter, comes with {} arguments", parameterId, argCount);
-                }
+                log.debug("Found parameter {} specified as OneArgument parameter, comes with {} arguments", parameterId, argCount);
                 if (argCount != 1 && !parameter.getMultiplesAllowed()) {
                     throw new PintoException(PintoExceptionType.SyntaxFormat, "The parameter " + parameterId + " only accepts a single argument.");
                 }
                 break;
             case OneToN:
-                if (log.isDebugEnabled()) {
-                    log.debug("Found parameter {} specified as OneToN parameter, comes with {} arguments", parameterId, argCount);
-                }
+                log.debug("Found parameter {} specified as OneToN parameter, comes with {} arguments", parameterId, argCount);
                 if (argCount == 0) {
                     throw new PintoException(PintoExceptionType.SyntaxFormat, "The parameter " + parameterId + " requires one or more arguments.");
                 }
                 break;
             case SpecificCount:
                 int acceptedArgCount = parameter.getExactArgCount();
-                if (log.isDebugEnabled()) {
-                    log.debug("Found parameter {} specified as SpecificCount parameter with {} arguments required, comes with {} arguments", parameterId, acceptedArgCount, argCount);
-                }
+                log.debug("Found parameter {} specified as SpecificCount parameter with {} arguments required, comes with {} arguments", parameterId, acceptedArgCount, argCount);
                 if (argCount != acceptedArgCount) {
                     throw new PintoException(PintoExceptionType.SyntaxFormat, "The parameter " + parameterId + " requires exactly " + acceptedArgCount + " arguments.");
                 }
                 break;
             case ZeroToN:
-                if (log.isDebugEnabled()) {
-                    log.debug("Found parameter {} specified as ZeroToN parameter, comes  with {} arguments", parameterId, argCount);
-                }
+                log.debug("Found parameter {} specified as ZeroToN parameter, comes  with {} arguments", parameterId, argCount);
         }
     }
 

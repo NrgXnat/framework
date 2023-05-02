@@ -13,7 +13,7 @@ package org.nrg.framework.status;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-@SuppressWarnings("unused")
+@SuppressWarnings({"unused", "NonConstantLogger"})
 public final class LoggerStatusReporter implements StatusListenerI {
     private final Logger logger;
 

@@ -161,7 +161,7 @@ public class DefaultPropertiesService implements PropertiesService, ApplicationC
                         // We know the file's there because we just found it.
                     }
                 }
-            } else if (log.isDebugEnabled()) {
+            } else {
                 log.debug("No properties files were found at the repository location: {}", repository.getAbsolutePath());
             }
         }

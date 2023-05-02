@@ -113,14 +113,10 @@ public class AggregatedAnnotationSessionFactoryBean extends LocalSessionFactoryB
     private Set<String> getXnatEntityPackages(final String[] resourcePaths) {
         final Set<String> packages = new HashSet<>();
         for (final String resourcePath : resourcePaths) {
-            if (log.isDebugEnabled()) {
-                log.debug("Searching for entity package definitions using the resource path: {}", resourcePath);
-            }
+            log.debug("Searching for entity package definitions using the resource path: {}", resourcePath);
             try {
                 for (final Resource resource : BasicXnatResourceLocator.getResources("classpath*:" + resourcePath)) {
-                    if (log.isDebugEnabled()) {
-                        log.debug("Processing entity packages from the resource: {}", resource.getFilename());
-                    }
+                    log.debug("Processing entity packages from the resource: {}", resource.getFilename());
                     try (final InputStream input = resource.getInputStream()) {
                         packages.addAll(IOUtils.readLines(input, "UTF-8"));
                     }

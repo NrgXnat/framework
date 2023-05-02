@@ -16,6 +16,7 @@ import org.nrg.framework.orm.hibernate.annotations.Auditable;
 import java.io.Serializable;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 @SuppressWarnings("unused")
 public interface BaseHibernateDAO<E extends BaseHibernateEntity> {
@@ -49,6 +50,8 @@ public interface BaseHibernateDAO<E extends BaseHibernateEntity> {
     List<E> findByProperties(Map<String, Object> properties, int offset, int pageSize);
 
     E findByUniqueProperty(String property, Object value);
+
+    E findByUniqueProperties(Map<String, Object> properties);
 
     E findById(long id);
 
@@ -109,6 +112,17 @@ public interface BaseHibernateDAO<E extends BaseHibernateEntity> {
      * @see #exists(String, Object)
      */
     boolean exists(final Map<String, Object> parameters);
+
+    /**
+     * Gets all distinct values for the specified property.
+     *
+     * @param columnName The name of the property
+     * @param columnType The type of the property
+     * @param <T>        The type of the property
+     *
+     * @return A set of distinct values for the specified property
+     */
+    <T> Set<T> distinct(final Class<T> columnType, final String columnName);
 
     void refresh(boolean initialize, E entity);
 

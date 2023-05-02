@@ -34,9 +34,7 @@ public class EntityId implements Serializable {
     }
 
     public EntityId(final Scope scope, final String entityId) {
-        if (log.isDebugEnabled()) {
-            log.debug("Creating entity ID with scope {} and ID {}", scope.toString(), entityId);
-        }
+        log.debug("Creating entity ID with scope {} and ID {}", scope.toString(), entityId);
         _scope    = scope;
         _entityId = entityId;
     }

@@ -40,7 +40,9 @@ import java.util.Collections;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Random;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
@@ -79,14 +81,18 @@ public class SimpleEntityServiceTest {
                                                                                            getSimpleEntity("Three 1", "three-1", "3", 1),
                                                                                            getSimpleEntity("Three 2", "three-2", "3", 2),
                                                                                            getSimpleEntity("Three 3", "three-3", "3", 3));
+    private static final List<String>       DISTINCT_NAMES                 = Arrays.asList("One 1", "One 2", "One 3", "Two 1", "Two 2", "Two 3", "Three 1", "Three 2", "Three 3");
+    private static final List<String>       DISTINCT_USERNAMES             = Arrays.asList("one-1", "one-2", "one-3", "two-1", "two-2", "two-3", "three-1", "three-2", "three-3");
+    private static final List<String>       DISTINCT_DESCRIPTIONS          = Arrays.asList("1", "2", "3");
+    private static final List<Integer>      DISTINCT_TOTALS                = Arrays.asList(1, 2, 3);
 
     private final SimpleEntityService _service;
     private final SerializerService   _serializer;
 
     @Autowired
     public SimpleEntityServiceTest(final SimpleEntityService service, final SerializerService serializer) {
-        _service     = service;
-        _serializer  = serializer;
+        _service    = service;
+        _serializer = serializer;
     }
 
     @Test
@@ -138,6 +144,31 @@ public class SimpleEntityServiceTest {
         assertThat(page1.stream().map(SimpleEntity::getUsername)).isNotNull().isNotEmpty().hasSize(3).containsExactly("one-3", "one-2", "one-1");
         assertThat(page2.stream().map(SimpleEntity::getUsername)).isNotNull().isNotEmpty().hasSize(3).containsExactly("two-3", "two-2", "two-1");
         assertThat(page3.stream().map(SimpleEntity::getUsername)).isNotNull().isNotEmpty().hasSize(3).containsExactly("three-3", "three-2", "three-1");
+    }
+
+    @Test
+    public void testQueryByPropertiesAndDistinct() {
+        final List<SimpleEntity> entities = SORTABLES.stream().map(_service::create).collect(Collectors.toList());
+        assertThat(entities).isNotNull().isNotEmpty().hasSize(SORTABLES.size());
+
+        final List<SimpleEntity> retrieved = _service.getAll();
+        assertThat(retrieved).isNotNull().isNotEmpty().hasSize(SORTABLES.size());
+
+        final SimpleEntity           single = retrieved.get(0);
+        final Optional<SimpleEntity> unique = _service.findByIdAndUsername(single.getId(), single.getUsername());
+        assertThat(unique).isNotNull().isPresent().get().hasFieldOrPropertyWithValue("id", single.getId()).hasFieldOrPropertyWithValue("username", single.getUsername());
+
+        Set<String> names = _service.distinct(String.class, "name");
+        assertThat(names).isNotNull().isNotEmpty().hasSize(DISTINCT_NAMES.size()).containsExactlyInAnyOrderElementsOf(DISTINCT_NAMES);
+
+        Set<String> usernames = _service.distinct(String.class, "username");
+        assertThat(usernames).isNotNull().isNotEmpty().hasSize(DISTINCT_USERNAMES.size()).containsExactlyInAnyOrderElementsOf(DISTINCT_USERNAMES);
+
+        Set<String> descriptions = _service.distinct(String.class, "description");
+        assertThat(descriptions).isNotNull().isNotEmpty().hasSize(DISTINCT_DESCRIPTIONS.size()).containsExactlyInAnyOrderElementsOf(DISTINCT_DESCRIPTIONS);
+
+        Set<Integer> totals = _service.distinct(Integer.class, "total");
+        assertThat(totals).isNotNull().isNotEmpty().hasSize(DISTINCT_TOTALS.size()).containsExactlyInAnyOrderElementsOf(DISTINCT_TOTALS);
     }
 
     @Test

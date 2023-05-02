@@ -69,6 +69,8 @@ import java.util.Objects;
 @TypeDefs({@TypeDef(name = "json", typeClass = JsonStringType.class), @TypeDef(name = "jsonb", typeClass = JsonBinaryType.class)})
 @MappedSuperclass
 abstract public class AbstractHibernateEntity implements BaseHibernateEntity, Serializable {
+    private static final long serialVersionUID = 6457474423275935323L;
+
     /**
      * Adds the submitted properties to the properties of the base {@link NrgEntity} class to exclude those properties
      * from search-by-example entity instances.

@@ -16,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Represents the basic functionality for a CRUD service in XNAT supporting {@link BaseHibernateEntity basic XNAT
@@ -221,6 +222,17 @@ public interface BaseHibernateService<E extends BaseHibernateEntity> extends Nrg
      * @see #exists(String, Object)
      */
     boolean exists(final Map<String, Object> parameters);
+
+    /**
+     * Gets all distinct values for the specified property.
+     *
+     * @param columnName The name of the property
+     * @param columnType The type of the property
+     * @param <T>        The type of the property
+     *
+     * @return A set of distinct values for the specified property
+     */
+    <T> Set<T> distinct(final Class<T> columnType, final String columnName);
 
     /**
      * Refreshes the submitted entity. If the entity's properties have been changed elsewhere, the submitted instance
