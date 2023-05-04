@@ -61,13 +61,15 @@ import static org.nrg.framework.jcache.JCacheHelper.JCACHE_URI_ENV;
 public class OrmTestConfiguration {
     @Value("${jdbc.driver.class:org.h2.Driver}")
     private String  _jdbcDriverClass;
+    // Note: if MODE=PostgreSQL is in the URL, the dialect must be a PostgreSQL dialect or some operations will fail.
     @Value("${jdbc.url:jdbc:h2:mem:test;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE}")
     private String  _jdbcUrl;
     @Value("${jdbc.username:sa}")
     private String  _jdbcUsername;
     @Value("${jdbc.password:}")
     private String  _jdbcPassword;
-    @Value("${hibernate.dialect:org.hibernate.dialect.H2Dialect}")
+    // Note: if MODE=PostgreSQL is in the URL, the dialect must be a PostgreSQL dialect or some operations will fail.
+    @Value("${hibernate.dialect:org.hibernate.dialect.PostgreSQL10Dialect}")
     private String  _dialect;
     @Value("${hibernate.hbm2ddl.auto:create-drop}")
     private String  _hbm2ddlAuto;

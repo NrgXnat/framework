@@ -85,9 +85,7 @@ public class ConfigPaths extends ArrayList<Path> {
             log.debug("No subpaths specified, returning empty results");
             return new ArrayList<>();
         }
-        if (log.isDebugEnabled()) {
-            log.debug("Preparing to search {} configuration paths for the following subpaths: {}", size(), String.join(", ", subpaths));
-        }
+        log.debug("Preparing to search {} configuration paths for the following subpaths: {}", size(), String.join(", ", subpaths));
         final Map<String, Path> located = new HashMap<>();
         final DirectoryScanner  scanner = new DirectoryScanner();
         for (final Path path : this) {

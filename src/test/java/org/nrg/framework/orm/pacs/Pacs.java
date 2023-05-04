@@ -11,6 +11,7 @@ package org.nrg.framework.orm.pacs;
 
 import lombok.AllArgsConstructor;
 import lombok.NoArgsConstructor;
+import org.hibernate.envers.Audited;
 import org.hibernate.validator.constraints.NotEmpty;
 import org.nrg.framework.orm.hibernate.AbstractHibernateEntity;
 
@@ -21,7 +22,12 @@ import javax.persistence.UniqueConstraint;
 import javax.validation.constraints.NotNull;
 import javax.validation.constraints.Size;
 
+/**
+ * Note that this entity class uses the Hibernate Envers @Audited annotation simply as a sanity test to ensure that
+ * Envers functionality bootstraps properly.
+ */
 @Entity
+@Audited
 @Table(uniqueConstraints = @UniqueConstraint(columnNames = {"aeTitle"}))
 @Cacheable
 @AllArgsConstructor

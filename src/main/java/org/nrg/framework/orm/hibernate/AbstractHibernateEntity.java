@@ -15,6 +15,7 @@ import com.vladmihalcea.hibernate.type.json.JsonBinaryType;
 import com.vladmihalcea.hibernate.type.json.JsonStringType;
 import org.apache.commons.lang3.ArrayUtils;
 import org.apache.commons.lang3.ObjectUtils;
+import org.hibernate.Hibernate;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.TypeDef;
 import org.hibernate.annotations.TypeDefs;
@@ -42,7 +43,7 @@ import java.util.Objects;
  *     <li>{@link #getTimestamp() timestamp}</li>
  *     <li>{@link #getDisabled() disabled}</li>
  * </ul>
- *
+ * <p>
  * This also supplies type definitions for <b>json</b> and <b>jsonb</b> properties. These types allow you to store
  * entity properties as JSON columns in the database. The properties may be typed as pure JsonNode or similar types or
  * as classes that can be serialized to and deserialized from JSON.
@@ -53,12 +54,12 @@ import java.util.Objects;
  *     {@literal @}Type(type = "json")
  *     {@literal @}Column(columnDefinition = "json")
  *     private SomeClass item1;
-
+ *
  *     {@literal @}Type(type = "jsonb")
  *     {@literal @}Column(columnDefinition = "jsonb")
  *     private AnotherClass item2;
  * </pre>
- *
+ * <p>
  * The <a href="https://www.postgresql.org/docs/9.4/datatype-json.html">PostgreSQL documentation</a> describes the
  * differences between the <b>JSON</b> and <b>JSONB</b> data types.
  * <p>
@@ -213,19 +214,19 @@ abstract public class AbstractHibernateEntity implements BaseHibernateEntity, Se
     private static final String[] EXCLUDE_BASE_PROPS = new String[]{"id", "enabled", "created", "timestamp", "disabled"};
 
     @Override
-    public boolean equals(final Object o) {
-        if (this == o) {
+    public boolean equals(final Object object) {
+        if (this == object) {
             return true;
         }
-        if (o == null || getClass() != o.getClass()) {
+        if (object == null || Hibernate.getClass(this) != Hibernate.getClass(object)) {
             return false;
         }
-        final AbstractHibernateEntity that = (AbstractHibernateEntity) o;
-        return _id == that._id &&
-               _enabled == that._enabled &&
-               compareDates(_created, that._created) &&
-               compareDates(_timestamp, that._timestamp) &&
-               compareDates(_disabled, that._disabled);
+        final AbstractHibernateEntity that = (AbstractHibernateEntity) object;
+        return _id == that.getId() &&
+               _enabled == that.isEnabled() &&
+               compareDates(_created, that.getCreated()) &&
+               compareDates(_timestamp, that.getTimestamp()) &&
+               compareDates(_disabled, that.getDisabled());
     }
 
     @Override

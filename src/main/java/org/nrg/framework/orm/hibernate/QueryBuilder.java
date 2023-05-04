@@ -65,6 +65,14 @@ public class QueryBuilder<E extends BaseHibernateEntity> {
                : getBuilder().desc(getBuilder().literal(sortColumn));
     }
 
+    public E getResult() {
+        return getEntityManager().createQuery(_query).getSingleResult();
+    }
+
+    public List<E> getResults() {
+        return getEntityManager().createQuery(_query).getResultList();
+    }
+
     public <T> Set<T> distinct(final Class<T> columnType, final String columnName) {
         CriteriaQuery<T> query  = _builder.createQuery(columnType);
         Root<E>          root   = query.from(getEntityType());
@@ -81,9 +89,12 @@ public class QueryBuilder<E extends BaseHibernateEntity> {
         return getQuery().where(restrictions);
     }
 
+    public Predicate isNull(String property) {
+        return _builder.isNull(_root.get(property));
+    }
+
     public Predicate eq(String property, Object value) {
-        Path<Object> expression = _root.get(property);
-        return Objects.nonNull(value) ? _builder.equal(expression, value) : _builder.isNull(expression);
+        return Objects.nonNull(value) ? _builder.equal(_root.get(property), value) : isNull(property);
     }
 
     public Predicate ne(String property, Object value) {

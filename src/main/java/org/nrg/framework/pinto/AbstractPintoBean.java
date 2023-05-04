@@ -23,6 +23,7 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.nio.CharBuffer;
 import java.util.*;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 @SuppressWarnings("unused")
 @Slf4j
@@ -103,7 +104,7 @@ public abstract class AbstractPintoBean {
      */
     @Parameter(value = "h", longOption = "help", help = "Displays this help text.", argCount = ArgCount.StandAlone)
     public void setHelp(boolean help) {
-        _help = help;
+        _help.set(help);
     }
 
     /**
@@ -113,7 +114,7 @@ public abstract class AbstractPintoBean {
      */
     @Value("h")
     public boolean getHelp() {
-        return _help;
+        return _help.get();
     }
 
     /**
@@ -123,7 +124,7 @@ public abstract class AbstractPintoBean {
      */
     @Parameter(value = "v", longOption = "version", argCount = ArgCount.StandAlone, help = "Displays the version of this application.")
     public void setVersion(boolean version) {
-        _version = version;
+        _version.set(version);
     }
 
     /**
@@ -133,7 +134,7 @@ public abstract class AbstractPintoBean {
      */
     @Value("v")
     public boolean getVersion() {
-        return _version;
+        return _version.get();
     }
 
     /**
@@ -174,7 +175,7 @@ public abstract class AbstractPintoBean {
      * @return Whether application execution should continue once the pinto bean has been constructed.
      */
     public boolean getShouldContinue() {
-        return !_help && !_version;
+        return !(_help.get() || _version.get());
     }
 
     /**
@@ -183,54 +184,54 @@ public abstract class AbstractPintoBean {
      * AbstractPintoBean#AbstractPintoBean(Object, String[], PrintStream)} constructor.
      */
     public void displayHelp() {
-        if (_parametersByShortOption == null || _parametersByShortOption.size() == 0) {
+        if (_parametersByShortOption.isEmpty()) {
             getPrintStream().println("No parameters found for this application!");
+            return;
+        }
+        // TODO: Add an annotation to put application name, copyright info, and introductory help text on the class level.
+        String           appName, copyright, introduction;
+        int              pageWidth;
+        PintoApplication application = _parent.getClass().getAnnotation(PintoApplication.class);
+        if (application == null) {
+            appName   = _parent.getClass().getSimpleName();
+            copyright = introduction = null;
+            pageWidth = WIDTH;
         } else {
-            // TODO: Add an annotation to put application name, copyright info, and introductory help text on the class level.
-            String           appName, copyright, introduction;
-            int              pageWidth;
-            PintoApplication application = _parent.getClass().getAnnotation(PintoApplication.class);
-            if (application == null) {
-                appName   = _parent.getClass().getSimpleName();
-                copyright = introduction = null;
-                pageWidth = WIDTH;
-            } else {
-                appName      = application.value();
-                copyright    = application.copyright();
-                introduction = application.introduction();
-                pageWidth    = application.pageWidth();
-            }
+            appName      = application.value();
+            copyright    = application.copyright();
+            introduction = application.introduction();
+            pageWidth    = application.pageWidth();
+        }
 
-            getPrintStream().println(WordUtils.wrap(appName, pageWidth));
-            if (!StringUtils.isBlank(copyright)) {
-                getPrintStream().println(WordUtils.wrap(copyright, pageWidth));
-            }
-            if (!StringUtils.isBlank(introduction)) {
-                getPrintStream().println();
-                getPrintStream().println(WordUtils.wrap(introduction, pageWidth));
-            }
+        getPrintStream().println(WordUtils.wrap(appName, pageWidth));
+        if (!StringUtils.isBlank(copyright)) {
+            getPrintStream().println(WordUtils.wrap(copyright, pageWidth));
+        }
+        if (!StringUtils.isBlank(introduction)) {
             getPrintStream().println();
+            getPrintStream().println(WordUtils.wrap(introduction, pageWidth));
+        }
+        getPrintStream().println();
 
-            for (ParameterData parameter : _parametersByShortOption.values()) {
-                StringBuilder parameterText = new StringBuilder(PREFIX);
-                parameterText.append(SHORT_OPTION_DELIMITER).append(parameter.getShortOption());
-                if (parameter.hasLongOption()) {
-                    parameterText.append(", ").append(LONG_OPTION_DELIMITER).append(parameter.getLongOption());
-                }
-
-                // If our parameter text is so long that it will either run into the hanging indent text or directly up
-                // to the hanging indent text (i.e., no space left between them)...
-                final int length = parameterText.length();
-                if (length > HANGING_INDENT - 1) {
-                    // Then add a new line
-                    parameterText.append(INDENT_FILLER);
-                } else {
-                    parameterText.append(CharBuffer.allocate(HANGING_INDENT - length).toString().replace('\0', ' '));
-                }
-
-                parameterText.append(WordUtils.wrap(parameter.getHelp(), pageWidth - HANGING_INDENT, INDENT_FILLER, true));
-                getPrintStream().println(parameterText);
+        for (ParameterData parameter : _parametersByShortOption.values()) {
+            StringBuilder parameterText = new StringBuilder(PREFIX);
+            parameterText.append(SHORT_OPTION_DELIMITER).append(parameter.getShortOption());
+            if (parameter.hasLongOption()) {
+                parameterText.append(", ").append(LONG_OPTION_DELIMITER).append(parameter.getLongOption());
             }
+
+            // If our parameter text is so long that it will either run into the hanging indent text or directly up
+            // to the hanging indent text (i.e., no space left between them)...
+            final int length = parameterText.length();
+            if (length > HANGING_INDENT - 1) {
+                // Then add a new line
+                parameterText.append(INDENT_FILLER);
+            } else {
+                parameterText.append(CharBuffer.allocate(HANGING_INDENT - length).toString().replace('\0', ' '));
+            }
+
+            parameterText.append(WordUtils.wrap(parameter.getHelp(), pageWidth - HANGING_INDENT, INDENT_FILLER, true));
+            getPrintStream().println(parameterText);
         }
     }
 
@@ -356,12 +357,12 @@ public abstract class AbstractPintoBean {
      */
     @SuppressWarnings("unused")
     protected boolean noArgsHelp() {
-        if (_arguments == null || _arguments.size() == 0) {
-            displayHelp();
-            _help = true;
-            return true;
+        if (!_arguments.isEmpty()) {
+            return false;
         }
-        return false;
+        displayHelp();
+        _help.set(true);
+        return true;
     }
 
     /**
@@ -374,9 +375,7 @@ public abstract class AbstractPintoBean {
         for (Method method : methods) {
             Parameter annotation = method.getAnnotation(Parameter.class);
             if (annotation != null) {
-                if (log.isDebugEnabled()) {
-                    log.debug("Found command-line parameter annotation {} on {}.{}() method", annotation.value(), getClass().getName(), method.getName());
-                }
+                log.debug("Found command-line parameter annotation {} on {}.{}() method", annotation.value(), getClass().getName(), method.getName());
                 final ParameterData parameter = new ParameterData(method, annotation);
                 if (_parametersByShortOption.containsKey(parameter.getShortOption())) {
                     throw new PintoException(PintoExceptionType.DuplicateParameter, "Your application has multiple declarations of the short option " + parameter.getShortOption());
@@ -716,19 +715,18 @@ public abstract class AbstractPintoBean {
     private static final String[] OPTION_DELIMITERS      = new String[]{LONG_OPTION_DELIMITER, SHORT_OPTION_DELIMITER};
     public static final  String   PROPERTY_INDICATOR     = "property:";
 
-    private final Object _parent;
 
-    /**
-     * The print stream for help text and user messages.
-     */
-    private PrintStream                _printStream;
-    private boolean                    _help;
-    private String                     _outputStreamAdapter;
-    private List<String>               _arguments;
-    private boolean                    _version                     = false;
-    private Map<String, List<String>>  _parameters                  = new LinkedHashMap<>();
-    private List<String>               _trailing                    = new ArrayList<>();
-    private Map<String, ParameterData> _parametersByShortOption     = new HashMap<>();
-    private Map<String, ParameterData> _parametersByLongOption      = new HashMap<>();
-    private Map<String, ParameterData> _parametersWithDefaultValues = new HashMap<>();
+    private final Map<String, List<String>>  _parameters                  = new LinkedHashMap<>();
+    private final List<String>               _trailing                    = new ArrayList<>();
+    private final Map<String, ParameterData> _parametersByShortOption     = new HashMap<>();
+    private final Map<String, ParameterData> _parametersByLongOption      = new HashMap<>();
+    private final Map<String, ParameterData> _parametersWithDefaultValues = new HashMap<>();
+    private final AtomicBoolean              _version                     = new AtomicBoolean(false);
+    private final AtomicBoolean              _help                        = new AtomicBoolean(false);
+
+    private final List<String> _arguments;
+    private final Object       _parent;
+
+    private PrintStream _printStream;
+    private String      _outputStreamAdapter;
 }

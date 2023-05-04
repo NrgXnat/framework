@@ -394,9 +394,7 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
      */
     @Override
     public <T> Set<T> distinct(final Class<T> columnType, final String columnName) {
-        CriteriaQuery<T> query = _entityManager.getCriteriaBuilder().createQuery(columnType);
-        query.select(query.from(getParameterizedType()).get(columnName));
-        return getSession().createQuery(query).getResultStream().collect(Collectors.toSet());
+        return newQueryBuilder().distinct(columnType, columnName);
     }
 
     /**
