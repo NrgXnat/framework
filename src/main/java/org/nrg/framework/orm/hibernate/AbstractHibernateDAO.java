@@ -10,6 +10,7 @@
 package org.nrg.framework.orm.hibernate;
 
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.tuple.Pair;
 import org.apache.commons.text.StringSubstitutor;
 import org.hibernate.Hibernate;
@@ -40,7 +41,6 @@ import javax.persistence.metamodel.EntityType;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
@@ -178,7 +178,7 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
      */
     @Override
     public List<E> findAll() {
-        return findAllImpl(false);
+        return findByProperty("enabled", "ignore");
     }
 
     /**
@@ -186,7 +186,7 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
      */
     @Override
     public List<E> findAllEnabled() {
-        return findAllImpl(true);
+        return findByProperty("enabled", true);
     }
 
     /**
@@ -293,7 +293,12 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
     @Nonnull
     public List<E> findByProperties(final Map<String, Object> properties, int offset, int pageSize) {
         if (_isAuditable) {
-            properties.putIfAbsent("enabled", true);
+            Object enabled = properties.get("enabled");
+            if (enabled == null) {
+                properties.put("enabled", true);
+            } else if (enabled instanceof String && StringUtils.equals("ignore", (String) enabled)) {
+                properties.remove("enabled");
+            }
         }
         final QueryBuilder<E> builder = newQueryBuilder();
         builder.where(builder.and(properties));
@@ -470,12 +475,6 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
 
     protected static Map<String, Object> parameters(final String property1, final Object value1, final String property2, final Object value2, final String property3, final Object value3, final String property4, final Object value4, final String property5, final Object value5, final String property6, final Object value6, final String property7, final Object value7, final String property8, final Object value8) {
         return parameterMap(property1, value1, property2, value2, property3, value3, property4, value4, property5, value5, property6, value6, property7, value7, property8, value8);
-    }
-
-    protected List<E> findAllImpl(boolean filterByEnabled) {
-        return filterByEnabled
-               ? findByProperty("enabled", true)
-               : findByProperties(Collections.emptyMap());
     }
 
     @SuppressWarnings("unused")
