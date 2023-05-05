@@ -306,7 +306,11 @@ public class Reflection {
 
     @SafeVarargs
     public static Map<String, Class<?>> getProperties(final Class<?> clazz, final Class<?> terminator, final Predicate<? super Method>... predicates) {
-        return getGetters(clazz, terminator, predicates).stream().collect(Collectors.toMap(method -> PropertiesUtils.propertize(method.getName()), Method::getReturnType));
+        final List<Method> getters    = getGetters(clazz, terminator, predicates);
+        final List<String> all = getters.stream().map(Method::getName).map(PropertiesUtils::propertize).collect(Collectors.toList());
+        final Set<String> distinct = new HashSet<>(all);
+        log.debug("Found {} properties without distinct, {} distinct properties", all.size(), distinct.size());
+        return getters.stream().collect(Collectors.toMap(method -> PropertiesUtils.propertize(method.getName()), Method::getReturnType));
     }
 
     @SuppressWarnings("unchecked")

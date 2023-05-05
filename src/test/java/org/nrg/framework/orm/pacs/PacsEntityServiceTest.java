@@ -11,6 +11,7 @@ package org.nrg.framework.orm.pacs;
 
 import com.google.common.collect.ImmutableMap;
 import lombok.extern.slf4j.Slf4j;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -25,7 +26,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 @ExtendWith(SpringExtension.class)
 @ContextConfiguration(classes = PacsEntityServiceTestConfiguration.class)
-@Transactional
 @Slf4j
 public class PacsEntityServiceTest {
     public static final String AE_TITLE            = "TIP-DEV-PACS";
@@ -39,6 +39,11 @@ public class PacsEntityServiceTest {
     @Autowired
     public PacsEntityServiceTest(final PacsEntityService pacsEntityService) {
         _pacsEntityService = pacsEntityService;
+    }
+
+    @AfterEach
+    public void teardown() {
+        _pacsEntityService.getAll().forEach(_pacsEntityService::delete);
     }
 
     @Test

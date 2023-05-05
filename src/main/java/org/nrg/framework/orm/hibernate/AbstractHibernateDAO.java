@@ -32,6 +32,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 
 import javax.annotation.Nonnull;
 import javax.persistence.EntityManager;
+import javax.persistence.Transient;
 import javax.persistence.criteria.CriteriaBuilder;
 import javax.persistence.criteria.CriteriaQuery;
 import javax.persistence.criteria.Expression;
@@ -39,8 +40,10 @@ import javax.persistence.criteria.Predicate;
 import javax.persistence.criteria.Root;
 import javax.persistence.metamodel.EntityType;
 import java.io.Serializable;
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
@@ -51,6 +54,8 @@ import java.util.stream.Collectors;
 @Slf4j
 public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extends AbstractParameterizedWorker<E> implements BaseHibernateDAO<E> {
     public static final String DEFAULT_CACHE_REGION = "nrg";
+    public static final String ENABLED_PROPERTY     = "enabled";
+    public static final String ENABLED_ALL          = "all";
 
     private static final String HQL_EXISTS_BODY  = "select 1 from ${type} where ";
     private static final String HQL_EXISTS_WHERE = "${property} = :${property}";
@@ -93,7 +98,7 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
         _isAuditable   = HibernateUtils.isAuditable(parameterizedType);
         _cacheRegion   = extractCacheRegion(parameterizedType);
         _hqlExistsBody = getHqlExistsComponent(HQL_EXISTS_BODY, "type", parameterizedType.getName());
-        _propertyTypes = Reflection.getProperties(parameterizedType);
+        _propertyTypes = Reflection.getProperties(parameterizedType, method -> method.getAnnotation(Transient.class) == null);
     }
 
     /**
@@ -161,9 +166,10 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
     @Override
     public void saveOrUpdate(final E entity) {
         try {
-            final QueryBuilder<E> builder  = newQueryBuilder();
-            final List<E>         existing = getSession().createQuery(builder.getQuery().where(builder.getBuilder().equal(builder.getRoot().get("id"), entity.getId()))).getResultList();
-            if (existing.isEmpty()) {
+            final QueryBuilder<E> builder = newQueryBuilder();
+            builder.where(builder.eq("id", entity.getId()));
+            final E existing = builder.getResult();
+            if (existing == null) {
                 create(entity);
             } else {
                 update(entity);
@@ -178,7 +184,7 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
      */
     @Override
     public List<E> findAll() {
-        return findByProperty("enabled", "ignore");
+        return _isAuditable ? findByProperty(ENABLED_PROPERTY, ENABLED_ALL) : findByProperties(Collections.emptyMap());
     }
 
     /**
@@ -186,7 +192,7 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
      */
     @Override
     public List<E> findAllEnabled() {
-        return findByProperty("enabled", true);
+        return findByProperty(ENABLED_PROPERTY, true);
     }
 
     /**
@@ -207,15 +213,11 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
             expressions.forEach((property, filter) -> predicates.add(filter.makeCriterion(criteriaBuilder, root, property)));
         }
 
-        if (_isAuditable) {
-            predicates.add(criteriaBuilder.equal(root.get("enabled"), true));
+        if (requiresEnabledCriterion(request)) {
+            predicates.add(criteriaBuilder.equal(root.get(ENABLED_PROPERTY), true));
         }
 
-        if (predicates.size() == 1) {
-            criteriaQuery.where(predicates.get(0));
-        } else if (predicates.size() > 1) {
-            criteriaQuery.where(criteriaBuilder.and(predicates.toArray(new Predicate[0])));
-        }
+        criteriaQuery.where(criteriaBuilder.and(predicates.toArray(new Predicate[0])));
 
         if (request.getSortBys().isEmpty()) {
             Pair<PaginatedRequest.SortDir, String> order      = request.getOrder();
@@ -252,12 +254,12 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
     @Override
     public long countAllEnabled() {
         QueryBuilder<E> builder = newQueryBuilder();
-        builder.eq("enabled", true);
+        builder.where(builder.eq(ENABLED_PROPERTY, true));
         return builder.count();
     }
 
     /**
-     * @see BaseHibernateDAO#findByExample(BaseHibernateEntity, String[])
+     * {@inheritDoc}
      */
     @Override
     public List<E> findByExample(E example, String[] excludeProperties) {
@@ -268,13 +270,14 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
     }
 
     /**
-     * @see BaseHibernateDAO#findByExample(BaseHibernateEntity, String[])
+     * {@inheritDoc}
      */
     @Override
     public List<E> findAllByExample(final E example, final String[] excludeProperties) {
         QueryBuilder<E> queryBuilder = newQueryBuilder();
-        queryBuilder.example(example, Arrays.asList(excludeProperties));
-        return getSession().createQuery(queryBuilder.getQuery()).getResultList();
+        final Predicate predicate    = queryBuilder.example(example, Arrays.asList(excludeProperties));
+        queryBuilder.where(predicate);
+        return queryBuilder.getResults();
     }
 
     @Override
@@ -292,24 +295,10 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
     @Override
     @Nonnull
     public List<E> findByProperties(final Map<String, Object> properties, int offset, int pageSize) {
-        if (_isAuditable) {
-            Object enabled = properties.get("enabled");
-            if (enabled == null) {
-                properties.put("enabled", true);
-            } else if (enabled instanceof String && StringUtils.equals("ignore", (String) enabled)) {
-                properties.remove("enabled");
-            }
-        }
+        checkEnabledParameter(properties);
         final QueryBuilder<E> builder = newQueryBuilder();
         builder.where(builder.and(properties));
-        Query<E> query = getSession().createQuery(builder.getQuery());
-        if (offset != 0) {
-            query.setFirstResult(offset);
-        }
-        if (pageSize != 0) {
-            query.setMaxResults(pageSize);
-        }
-        return query.getResultList();
+        return builder.firstResult(offset).pageSize(pageSize).getResults();
     }
 
     @Override
@@ -382,9 +371,9 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
         final StringBuilder       query      = new StringBuilder();
         final Map<String, Object> parameters = new HashMap<>();
         parameters.put("type", getParameterizedType().getSimpleName());
-        if (!criteria.containsKey("enabled")) {
-            query.append(_hqlExistsBody).append(getHqlExistsComponent(HQL_EXISTS_WHERE, "property", "enabled"));
-            parameters.put("enabled", true);
+        if (!criteria.containsKey(ENABLED_PROPERTY)) {
+            query.append(_hqlExistsBody).append(getHqlExistsComponent(HQL_EXISTS_WHERE, "property", ENABLED_PROPERTY));
+            parameters.put(ENABLED_PROPERTY, true);
         }
         for (final String name : criteria.keySet()) {
             query.append(query.length() == 0 ? HQL_EXISTS_BODY : " and ").append(getHqlExistsComponent(HQL_EXISTS_WHERE, "property", name));
@@ -594,6 +583,41 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
     @SuppressWarnings("unused")
     protected String getCacheRegion() {
         return _cacheRegion;
+    }
+
+    /**
+     * If the entity type is auditable, this checks whether the enabled parameter is already in the properties map.
+     * If not, it's added with the value set to true. If so, and the value is the string {@link #ENABLED_ALL}, the
+     * enabled property is removed from the map altogether.
+     *
+     * @param properties The query properties (parameters)
+     */
+    private void checkEnabledParameter(final Map<String, Object> properties) {
+        if (!_isAuditable) {
+            return;
+        }
+        Object enabled = properties.get(ENABLED_PROPERTY);
+        if (enabled == null) {
+            properties.put(ENABLED_PROPERTY, true);
+        } else if (enabled instanceof String && StringUtils.equals(ENABLED_ALL, (String) enabled)) {
+            properties.remove(ENABLED_PROPERTY);
+        }
+    }
+
+    private boolean requiresEnabledCriterion(final HibernatePaginatedRequest request) {
+        if (!_isAuditable) {
+            return false;
+        }
+        return requiresEnabledCriterion(request.getCriterion());
+    }
+
+    private boolean requiresEnabledCriterion(final Map<String, HibernateFilter> filters) {
+        // If not auditable, doesn't require enabled criterion
+        if (!_isAuditable) {
+            return false;
+        }
+        // If there is a filter mapped to enabled, doesn't require enabled criterion
+        return !filters.containsKey(AbstractHibernateDAO.ENABLED_PROPERTY);
     }
 
     private AuditReader getAuditReader() {

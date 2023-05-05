@@ -23,6 +23,7 @@ import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.nrg.framework.ajax.hibernate.HibernateFilter;
+import org.nrg.framework.orm.hibernate.AbstractHibernateEntity;
 import org.nrg.framework.services.SerializerService;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -85,6 +86,7 @@ public class SimpleEntityServiceTest {
     private static final List<String>       DISTINCT_USERNAMES             = Arrays.asList("one-1", "one-2", "one-3", "two-1", "two-2", "two-3", "three-1", "three-2", "three-3");
     private static final List<String>       DISTINCT_DESCRIPTIONS          = Arrays.asList("1", "2", "3");
     private static final List<Integer>      DISTINCT_TOTALS                = Arrays.asList(1, 2, 3);
+    private static final String[]           SIMPLE_ENTITY_PROPERTIES       = new String[]{"name", "username", "description", "value", "total", "price", "warpSpeed"};
 
     private final SimpleEntityService _service;
     private final SerializerService   _serializer;
@@ -152,7 +154,7 @@ public class SimpleEntityServiceTest {
     }
 
     @Test
-    public void testQueryByPropertiesAndDistinct() {
+    public void testQueryByPropertiesAndDistinctAndExample() {
         final List<SimpleEntity> entities = SORTABLES.stream().map(_service::create).collect(Collectors.toList());
         assertThat(entities).isNotNull().isNotEmpty().hasSize(SORTABLES.size());
 
@@ -174,6 +176,14 @@ public class SimpleEntityServiceTest {
 
         Set<Integer> totals = _service.distinct(Integer.class, "total");
         assertThat(totals).isNotNull().isNotEmpty().hasSize(DISTINCT_TOTALS.size()).containsExactlyInAnyOrderElementsOf(DISTINCT_TOTALS);
+
+        final List<SimpleEntity> retrieved1 = _service.findByExample(SimpleEntity.builder().total(1).build(), getExcludedProperties("total")); // Should match 3
+        final List<SimpleEntity> retrieved2 = _service.findByExample(SimpleEntity.builder().description("2").build(), getExcludedProperties("description")); // Should match 3
+        final List<SimpleEntity> retrieved3 = _service.findByExample(SimpleEntity.builder().name("One 1").build(), getExcludedProperties("name")); // Should match 1
+
+        assertThat(retrieved1).isNotNull().isNotEmpty().hasSize(3);
+        assertThat(retrieved2).isNotNull().isNotEmpty().hasSize(3);
+        assertThat(retrieved3).isNotNull().isNotEmpty().hasSize(1);
     }
 
     @Test
@@ -408,5 +418,10 @@ public class SimpleEntityServiceTest {
 
     private static Date getRandomDate() {
         return Date.from(Instant.now().minus(Duration.ofDays(RANDOM.nextInt(365))));
+    }
+
+    private String[] getExcludedProperties(final String... includes) {
+        final List<String> list = Arrays.asList(includes);
+        return Arrays.stream(AbstractHibernateEntity.getExcludedProperties(SIMPLE_ENTITY_PROPERTIES)).filter(include -> !list.contains(include)).toArray(String[]::new);
     }
 }

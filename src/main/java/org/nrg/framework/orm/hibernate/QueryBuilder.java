@@ -1,20 +1,26 @@
 package org.nrg.framework.orm.hibernate;
 
+import com.google.common.annotations.Beta;
 import lombok.Builder;
 import lombok.Data;
 import lombok.experimental.Accessors;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Validate;
 import org.apache.commons.lang3.tuple.Pair;
 import org.hibernate.InvalidMappingException;
 import org.hibernate.PropertyNotFoundException;
+import org.hibernate.UnknownEntityTypeException;
 import org.nrg.framework.ajax.PaginatedRequest;
 
 import javax.persistence.EntityManager;
+import javax.persistence.TypedQuery;
 import javax.persistence.criteria.CriteriaBuilder;
 import javax.persistence.criteria.CriteriaQuery;
 import javax.persistence.criteria.Expression;
+import javax.persistence.criteria.Join;
+import javax.persistence.criteria.JoinType;
 import javax.persistence.criteria.Order;
 import javax.persistence.criteria.Path;
 import javax.persistence.criteria.Predicate;
@@ -24,18 +30,30 @@ import javax.persistence.metamodel.EntityType;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Member;
 import java.lang.reflect.Method;
-import java.util.*;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Data
 @Accessors(prefix = "_")
 @Slf4j
 public class QueryBuilder<E extends BaseHibernateEntity> {
+    private final Map<String, Join<E, ?>> _joins = new HashMap<>();
+
     private final EntityManager    _entityManager;
     private final CriteriaBuilder  _builder;
     private final EntityType<E>    _entityType;
     private final CriteriaQuery<E> _query;
     private final Root<E>          _root;
+
+    private int _firstResult;
+    private int _pageSize;
 
     @Builder
     public QueryBuilder(final EntityManager entityManager, final Class<E> entityType) {
@@ -66,11 +84,39 @@ public class QueryBuilder<E extends BaseHibernateEntity> {
     }
 
     public E getResult() {
-        return getEntityManager().createQuery(_query).getSingleResult();
+        return createTypedQuery().getSingleResult();
     }
 
     public List<E> getResults() {
-        return getEntityManager().createQuery(_query).getResultList();
+        return createTypedQuery().getResultList();
+    }
+
+    public QueryBuilder<E> firstResult(int firstResult) {
+        _firstResult = firstResult;
+        return this;
+    }
+
+    public QueryBuilder<E> pageSize(int pageSize) {
+        _pageSize = pageSize;
+        return this;
+    }
+
+    public <J> Join<E, J> join(final String joinProperty) {
+        return join(joinProperty, joinProperty, null);
+    }
+
+    public <J> Join<E, J> join(final String joinProperty, final JoinType joinType) {
+        return join(joinProperty, joinProperty, joinType);
+    }
+
+    public <J> Join<E, J> join(final String joinProperty, final String joinAlias) {
+        return join(joinProperty, joinAlias, null);
+    }
+
+    public <J> Join<E, J> join(final String joinProperty, final String joinAlias, final JoinType joinType) {
+        final Join<E, J> join = getRoot().join(joinProperty, ObjectUtils.getIfNull(joinType, () -> JoinType.LEFT));
+        _joins.put(joinAlias, join);
+        return join;
     }
 
     public <T> Set<T> distinct(final Class<T> columnType, final String columnName) {
@@ -90,7 +136,11 @@ public class QueryBuilder<E extends BaseHibernateEntity> {
     }
 
     public Predicate isNull(String property) {
-        return _builder.isNull(_root.get(property));
+        return _builder.isNull(getExpression(property));
+    }
+
+    public Predicate isNotNull(String property) {
+        return _builder.not(isNull(property));
     }
 
     public Predicate eq(String property, Object value) {
@@ -182,11 +232,15 @@ public class QueryBuilder<E extends BaseHibernateEntity> {
         return and(mapToPredicates(properties));
     }
 
-    public long count() {
+    public long count(Predicate... predicates) {
         CriteriaQuery<Long> criteriaQuery = getBuilder().createQuery(Long.class);
         criteriaQuery.from(getEntityType());
-        criteriaQuery.select(getBuilder().count(getRoot()));
+        criteriaQuery.select(getBuilder().count(getRoot())).where(predicates);
         return _entityManager.createQuery(criteriaQuery).getSingleResult();
+    }
+
+    public long count(List<Predicate> predicates) {
+        return count(predicates.toArray(new Predicate[0]));
     }
 
     /**
@@ -196,6 +250,10 @@ public class QueryBuilder<E extends BaseHibernateEntity> {
      * @param example  An instance of the entity type class with one or more properties to search on set.
      * @param excluded Any attributes on the instance that should be ignored.
      */
+    @Beta
+    // This isn't "beta" so much as it doesn't really work. This is intended to replace the functionality in the
+    // org.hibernate.criterion.Example feature. There is no JPA criteria equivalent of this, so we have to do it
+    // ourselves.
     public Predicate example(E example, List<String> excluded) {
         return and(getEntityType().getAttributes().stream()
                                   .filter(attribute -> !excluded.contains(attribute.getName()))
@@ -230,7 +288,7 @@ public class QueryBuilder<E extends BaseHibernateEntity> {
                                               return null;
                                           }
                                       }
-                                      return Pair.of(name, value);
+                                      return Pair.of(name, returnType.isEnum() ? ((Enum<?>) value).ordinal() : value);
                                   })
                                   .filter(Objects::nonNull)
                                   .collect(Collectors.toMap(Pair::getKey, Pair::getValue)));
@@ -245,7 +303,28 @@ public class QueryBuilder<E extends BaseHibernateEntity> {
     }
 
     protected <T> Expression<T> getExpression(final String property) {
-        return _root.get(property);
+        final String[] atoms = StringUtils.split(property, ".", 2);
+        if (atoms.length == 1) {
+            return _root.get(property);
+        }
+        final String joinId = atoms[0];
+        final String joinOn = atoms[1];
+        Join<E, ?>   join   = _joins.get(joinId);
+        if (join == null) {
+            throw new UnknownEntityTypeException("A join was requested for the property " + joinOn + " but the specified join ID " + joinId + " doesn't exist.");
+        }
+        return join.get(property);
+    }
+
+    private TypedQuery<E> createTypedQuery() {
+        TypedQuery<E> query = getEntityManager().createQuery(_query);
+        if (_firstResult != 0) {
+            query.setFirstResult(_firstResult);
+        }
+        if (_pageSize != 0) {
+            query.setMaxResults(_pageSize);
+        }
+        return getEntityManager().createQuery(_query);
     }
 
     private Predicate betweenImpl(String property, int lo, int hi) {

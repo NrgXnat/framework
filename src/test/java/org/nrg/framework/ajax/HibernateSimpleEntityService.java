@@ -28,6 +28,7 @@ import java.util.Optional;
 @Transactional
 @Slf4j
 public class HibernateSimpleEntityService extends AbstractHibernateEntityService<SimpleEntity, SimpleEntityDAO> implements SimpleEntityService {
+    @SuppressWarnings("resource")
     @Autowired
     public HibernateSimpleEntityService(final JCacheHelper cacheHelper) {
         cacheHelper.createCache("simpleEntityById", Long.class, SimpleEntity.class);
@@ -78,5 +79,10 @@ public class HibernateSimpleEntityService extends AbstractHibernateEntityService
     @Override
     public Optional<SimpleEntity> findByIdAndUsername(final long id, final String username) {
         return getDao().findByIdAndUsername(id, username);
+    }
+
+    @Override
+    public List<SimpleEntity> findByExample(final SimpleEntity example, String... excludedProperties) {
+        return getDao().findByExample(example, excludedProperties);
     }
 }
