@@ -23,9 +23,11 @@ import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.nrg.framework.ajax.hibernate.HibernateFilter;
+import org.nrg.framework.jcache.JCacheHelper;
 import org.nrg.framework.orm.hibernate.AbstractHibernateEntity;
 import org.nrg.framework.services.SerializerService;
 import org.springframework.test.annotation.DirtiesContext;
+import org.nrg.framework.utilities.StreamUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
@@ -51,6 +53,7 @@ import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.AssertionsForClassTypes.tuple;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 @ExtendWith(SpringExtension.class)
@@ -90,16 +93,26 @@ public class SimpleEntityServiceTest {
 
     private final SimpleEntityService _service;
     private final SerializerService   _serializer;
+    private final JCacheHelper        _helper;
 
     @Autowired
-    public SimpleEntityServiceTest(final SimpleEntityService service, final SerializerService serializer) {
+    public SimpleEntityServiceTest(final SimpleEntityService service, final SerializerService serializer, final JCacheHelper helper) {
         _service    = service;
         _serializer = serializer;
+        _helper     = helper;
     }
 
     @AfterEach
     public void teardown() {
         _service.getAll().forEach(_service::delete);
+    }
+
+    @Test
+    public void testCachesExist() {
+        final List<String> jCacheCaches = StreamUtils.asStream(_helper.getJCacheCacheManager().getCacheNames().iterator()).collect(Collectors.toList());
+        log.info("Found {} caches from the JCacheCacheManager: {}", jCacheCaches.size(), String.join(", ", jCacheCaches));
+        final List<String> springCaches = StreamUtils.asStream(_helper.getSpringCacheManager().getCacheNames().iterator()).collect(Collectors.toList());
+        log.info("Found {} caches from the SpringCacheManager: {}", springCaches.size(), String.join(", ", springCaches));
     }
 
     @Test
@@ -184,6 +197,19 @@ public class SimpleEntityServiceTest {
         assertThat(retrieved1).isNotNull().isNotEmpty().hasSize(3);
         assertThat(retrieved2).isNotNull().isNotEmpty().hasSize(3);
         assertThat(retrieved3).isNotNull().isNotEmpty().hasSize(1);
+
+        List<SimpleEntity> byNamesAndDescription = _service.findByNamesAndDescription(Arrays.asList("Two 1", "Two 2", "Two 3"), "2");
+        assertThat(byNamesAndDescription).isNotNull()
+                                         .isNotEmpty()
+                                         .hasSize(3)
+                                         .extracting(SimpleEntity::getName, SimpleEntity::getDescription)
+                                         .containsExactlyInAnyOrder(tuple("Two 1", "2"), tuple("Two 2", "2"), tuple("Two 3", "2"));
+        List<SimpleEntity> byNamesAndTotal = _service.findByNamesAndTotal(Arrays.asList("Two 1", "Two 2", "Two 3"), 1);
+        assertThat(byNamesAndTotal).isNotNull()
+                                   .isNotEmpty()
+                                   .hasSize(1)
+                                   .extracting(SimpleEntity::getName, SimpleEntity::getTotal)
+                                   .containsExactlyInAnyOrder(tuple("Two 1", 1));
     }
 
     @Test

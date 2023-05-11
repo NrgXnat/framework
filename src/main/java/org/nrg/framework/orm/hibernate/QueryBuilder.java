@@ -77,6 +77,10 @@ public class QueryBuilder<E extends BaseHibernateEntity> {
         return attribute.getJavaType();
     }
 
+    public Order getOrder(Pair<PaginatedRequest.SortDir, String> order) {
+        return getOrder(order.getKey(), order.getValue());
+    }
+
     public Order getOrder(PaginatedRequest.SortDir sortDir, String sortColumn) {
         return sortDir == PaginatedRequest.SortDir.ASC
                ? getBuilder().asc(getBuilder().literal(sortColumn))
@@ -168,7 +172,8 @@ public class QueryBuilder<E extends BaseHibernateEntity> {
     }
 
     public Predicate in(String property, Collection<?> values) {
-        return _builder.in(_root.get(property)).in(values);
+        // Do this below and NOT _builder.in(_root.get(property)).in(values): this caused an extra "in ()" that broke stuff.
+        return _root.get(property).in(values);
     }
 
     public Predicate in(String property, Object... values) {
@@ -324,7 +329,7 @@ public class QueryBuilder<E extends BaseHibernateEntity> {
         if (_pageSize != 0) {
             query.setMaxResults(_pageSize);
         }
-        return getEntityManager().createQuery(_query);
+        return query;
     }
 
     private Predicate betweenImpl(String property, int lo, int hi) {
@@ -349,7 +354,16 @@ public class QueryBuilder<E extends BaseHibernateEntity> {
 
     private Predicate[] mapToPredicates(Map<String, Object> properties) {
         return properties.entrySet().stream()
-                         .map(entry -> eq(entry.getKey(), entry.getValue()))
+                         .map(entry -> {
+                             Object value = entry.getValue();
+                             if (value == null) {
+                                 return isNull(entry.getKey());
+                             }
+                             if (Collection.class.isAssignableFrom(value.getClass())) {
+                                 return in(entry.getKey(), (Collection<?>) value);
+                             }
+                             return eq(entry.getKey(), entry.getValue());
+                         })
                          .toArray(Predicate[]::new);
     }
 
@@ -357,5 +371,17 @@ public class QueryBuilder<E extends BaseHibernateEntity> {
         return StringUtils.startsWith(value, "%") || StringUtils.endsWith(value, "%")
                ? value
                : StringUtils.wrapIfMissing(value, "%");
+    }
+
+    public CriteriaQuery<E> orderBy(final Pair<PaginatedRequest.SortDir, String> ordering) {
+        return orderBy(getOrder(ordering));
+    }
+
+    public CriteriaQuery<E> orderBy(final List<Pair<PaginatedRequest.SortDir, String>> ordering) {
+        return orderBy(ordering.stream().map(this::getOrder).toArray(Order[]::new));
+    }
+
+    public CriteriaQuery<E> orderBy(final Order... ordering) {
+        return getQuery().orderBy(ordering);
     }
 }

@@ -9,11 +9,13 @@
 
 package org.nrg.framework.datacache.impl.hibernate;
 
-import org.nrg.framework.orm.hibernate.AbstractHibernateDAO;
+import lombok.extern.slf4j.Slf4j;
 import org.nrg.framework.datacache.DataCacheItem;
+import org.nrg.framework.orm.hibernate.AbstractHibernateDAO;
 import org.springframework.stereotype.Repository;
 
 @Repository
+@Slf4j
 public class DataCacheItemDAO extends AbstractHibernateDAO<DataCacheItem> {
     public DataCacheItem getByKey(final String key) {
         return findByUniqueProperty("key", key);

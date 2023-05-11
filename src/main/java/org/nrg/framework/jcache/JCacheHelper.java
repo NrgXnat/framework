@@ -3,6 +3,7 @@ package org.nrg.framework.jcache;
 import lombok.Getter;
 import lombok.experimental.Accessors;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.nrg.framework.generics.GenericUtils;
 import org.nrg.framework.orm.hibernate.AbstractHibernateEntityService;
@@ -17,7 +18,11 @@ import org.springframework.cache.jcache.JCacheCacheManager;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.stereotype.Service;
 
+import javax.annotation.Nonnull;
 import javax.cache.Cache;
+import javax.cache.CacheException;
+import javax.cache.configuration.CompleteConfiguration;
+import javax.cache.configuration.Configuration;
 import javax.cache.configuration.FactoryBuilder;
 import javax.cache.configuration.MutableCacheEntryListenerConfiguration;
 import javax.cache.configuration.MutableConfiguration;
@@ -65,28 +70,45 @@ public class JCacheHelper implements InitializingBean {
 
     @Override
     public void afterPropertiesSet() throws Exception {
-        if (getCache(AbstractHibernateEntityService.CACHE_XNAT_ENTITIES_BY_ID) == null) {
-            createCache(AbstractHibernateEntityService.CACHE_XNAT_ENTITIES_BY_ID, String.class, BaseHibernateEntity.class);
-        }
+        getCache(AbstractHibernateEntityService.CACHE_XNAT_ENTITIES_BY_ID, String.class, BaseHibernateEntity.class);
     }
 
     public javax.cache.CacheManager getJCacheCacheManager() {
         return ((JCacheCacheManager) _springCacheManager).getCacheManager();
     }
 
-    public Cache<?, ?> getCache(final String name) {
-        return getJCacheCacheManager().getCache(name);
-    }
-
     public List<String> getCacheNames() {
         return GenericUtils.convertToTypedList(getJCacheCacheManager().getCacheNames());
     }
 
-    @SuppressWarnings("SameParameterValue")
-    public <K, V> Cache<K, V> createCache(final String cacheName, final Class<K> keyType, final Class<V> valueType) {
-        log.debug("Creating cache {} with key type {} and value type {}", cacheName, keyType, valueType);
-        final Cache<K, V> cache = getJCacheCacheManager().createCache(cacheName, getConfiguration(keyType, valueType));
-        cache.registerCacheEntryListener(new MutableCacheEntryListenerConfiguration<>(new FactoryBuilder.SingletonFactory<>(new GenericCacheEntryListener<>()),
+    public <K, V> Cache<K, V> getCache(final String cacheName, final Class<K> keyType, final Class<V> valueType) {
+        try {
+            Cache<K, V> existing = getJCacheCacheManager().getCache(cacheName, keyType, valueType);
+            if (existing != null) {
+                log.info("Got request for cache named {} with key type {} and value type {}: that cache already exists so returning that", cacheName, keyType, valueType);
+                return existing;
+            }
+        } catch (ClassCastException e) {
+            //noinspection unchecked
+            CompleteConfiguration<?, ?> configuration = getJCacheCacheManager().getCache(cacheName).getConfiguration(CompleteConfiguration.class);
+            throw new CacheException("The cache named " + cacheName + " already exists, but the key and value types aren't compatible: you requested Cache<" + keyType.getName() + ", " + valueType.getName() + ">, but the existing instance is Cache<" + configuration.getKeyType() + ", " + configuration.getValueType() + ">");
+        }
+        return createCache(cacheName, keyType, valueType);
+    }
+
+    public <K, V> org.springframework.cache.Cache getSpringCache(final String cacheName, final Class<K> keyType, final Class<V> valueType) {
+        return ObjectUtils.getIfNull(getSpringCacheManager().getCache(cacheName), () -> {
+            createCache(cacheName, keyType, valueType);
+            return getSpringCacheManager().getCache(cacheName);
+        });
+    }
+
+    @Nonnull
+    private <K, V> Cache<K, V> createCache(String cacheName, Class<K> keyType, Class<V> valueType) {
+        log.info("Got request for cache named {} with key type {} and value type {}: that cache doesn't exist so creating it", cacheName, keyType, valueType);
+        final Configuration<K, V> configuration = getConfiguration(keyType, valueType);
+        final Cache<K, V>         cache         = getJCacheCacheManager().createCache(cacheName, configuration);
+        cache.registerCacheEntryListener(new MutableCacheEntryListenerConfiguration<>(new FactoryBuilder.SingletonFactory<>(new DefaultGenericCacheEntryListener<>()),
                                                                                       new FactoryBuilder.SingletonFactory<>(new GenericCacheEntryEventFilter<>()),
                                                                                       false, false));
         return cache;
@@ -98,7 +120,8 @@ public class JCacheHelper implements InitializingBean {
         MutableConfiguration<K, V> jcacheConfig = new MutableConfiguration<>();
         jcacheConfig.setExpiryPolicyFactory(CreatedExpiryPolicy.factoryOf(Duration.TEN_MINUTES))
                     .setStatisticsEnabled(true)
-                    .setManagementEnabled(true);
+                    .setManagementEnabled(true)
+                    .setTypes(keyType, valueType);
         return _redissonConfig == null ? jcacheConfig : RedissonConfiguration.fromConfig(_redissonConfig, jcacheConfig);
     }
 

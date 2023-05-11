@@ -15,6 +15,7 @@ import org.nrg.framework.exceptions.NrgServiceRuntimeException;
 import org.nrg.framework.jcache.JCacheHelper;
 import org.nrg.framework.orm.hibernate.AbstractHibernateEntityService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.annotation.CacheConfig;
 import org.springframework.cache.annotation.CachePut;
 import org.springframework.cache.annotation.Caching;
 import org.springframework.stereotype.Service;
@@ -26,13 +27,13 @@ import java.util.Optional;
 
 @Service
 @Transactional
+@CacheConfig(cacheNames = "simpleEntity")
 @Slf4j
 public class HibernateSimpleEntityService extends AbstractHibernateEntityService<SimpleEntity, SimpleEntityDAO> implements SimpleEntityService {
-    @SuppressWarnings("resource")
     @Autowired
     public HibernateSimpleEntityService(final JCacheHelper cacheHelper) {
-        cacheHelper.createCache("simpleEntityById", Long.class, SimpleEntity.class);
-        cacheHelper.createCache("simpleEntityByName", String.class, SimpleEntity.class);
+        cacheHelper.getCache("simpleEntityById", Long.class, SimpleEntity.class);
+        cacheHelper.getCache("simpleEntityByName", String.class, SimpleEntity.class);
         log.info("Created simpleEntityById and simpleEntityByName caches");
     }
 
@@ -84,5 +85,15 @@ public class HibernateSimpleEntityService extends AbstractHibernateEntityService
     @Override
     public List<SimpleEntity> findByExample(final SimpleEntity example, String... excludedProperties) {
         return getDao().findByExample(example, excludedProperties);
+    }
+
+    @Override
+    public List<SimpleEntity> findByNamesAndDescription(List<String> names, String description) {
+        return getDao().findByProperties(parameters("name", names, "description", description));
+    }
+
+    @Override
+    public List<SimpleEntity> findByNamesAndTotal(List<String> names, int total) {
+        return getDao().findByProperties(parameters("name", names, "total", total));
     }
 }

@@ -43,7 +43,7 @@ turned off until that gets resolved in a better way.
         </expiry>
         <listeners>
             <listener>
-                <class>org.nrg.framework.jcache.GenericCacheEntryListener</class>
+                <class>org.nrg.framework.jcache.DefaultGenericCacheEntryListener</class>
                 <event-firing-mode>SYNCHRONOUS</event-firing-mode>
                 <event-ordering-mode>ORDERED</event-ordering-mode>
                 <events-to-fire-on>CREATED</events-to-fire-on>
@@ -66,7 +66,7 @@ turned off until that gets resolved in a better way.
         </value-type>
         <listeners>
             <listener>
-                <class>org.nrg.framework.jcache.GenericCacheEntryListener</class>
+                <class>org.nrg.framework.jcache.DefaultGenericCacheEntryListener</class>
                 <event-firing-mode>ASYNCHRONOUS</event-firing-mode>
                 <event-ordering-mode>ORDERED</event-ordering-mode>
                 <events-to-fire-on>CREATED</events-to-fire-on>
@@ -83,11 +83,4 @@ turned off until that gets resolved in a better way.
         </resources>
     </cache-template>
 
-    <cache alias="xnat-entities-by-id" uses-template="xnat-entities-template">
-        <key-type>java.lang.Long</key-type>
-    </cache>
-
-    <cache alias="xnat-entities-by-key" uses-template="xnat-entities-template">
-        <key-type>java.lang.String</key-type>
-    </cache>
 </config>

@@ -3,18 +3,11 @@ package org.nrg.framework.jcache;
 import lombok.extern.slf4j.Slf4j;
 import org.ehcache.impl.events.CacheEventAdapter;
 
-import javax.cache.event.CacheEntryCreatedListener;
 import javax.cache.event.CacheEntryEvent;
-import javax.cache.event.CacheEntryExpiredListener;
 import javax.cache.event.CacheEntryListenerException;
-import javax.cache.event.CacheEntryRemovedListener;
-import javax.cache.event.CacheEntryUpdatedListener;
 
 @Slf4j
-public class GenericCacheEntryListener<K, V> extends CacheEventAdapter<K, V> implements CacheEntryCreatedListener<K, V>,
-                                                                                        CacheEntryUpdatedListener<K, V>,
-                                                                                        CacheEntryRemovedListener<K, V>,
-                                                                                        CacheEntryExpiredListener<K, V> {
+public class DefaultGenericCacheEntryListener<K, V> extends CacheEventAdapter<K, V> implements GenericCacheEventListener<K, V> {
     /**
      * {@inheritDoc}
      */

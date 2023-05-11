@@ -13,7 +13,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.hibernate.SessionFactory;
 import org.hibernate.boot.model.naming.ImplicitNamingStrategyLegacyHbmImpl;
 import org.hibernate.boot.model.naming.PhysicalNamingStrategy;
-import org.nrg.framework.jcache.CachingConfiguration;
+import org.nrg.framework.generics.GenericUtils;
+import org.nrg.framework.jcache.DefaultHibernateEntityCacheKeyGenerator;
 import org.nrg.framework.orm.DatabaseHelper;
 import org.nrg.framework.orm.hibernate.AggregatedAnnotationSessionFactoryBean;
 import org.nrg.framework.orm.hibernate.HibernateEntityPackageList;
@@ -24,9 +25,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.beans.factory.config.PropertiesFactoryBean;
+import org.springframework.cache.annotation.EnableCaching;
+import org.springframework.cache.interceptor.KeyGenerator;
+import org.springframework.cache.jcache.JCacheCacheManager;
+import org.springframework.cache.jcache.config.JCacheConfigurerSupport;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.datasource.SimpleDriverDataSource;
@@ -36,6 +41,8 @@ import org.springframework.transaction.annotation.EnableTransactionManagement;
 import org.springframework.transaction.support.ResourceTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import javax.cache.Caching;
+import javax.cache.spi.CachingProvider;
 import javax.persistence.EntityManager;
 import javax.sql.DataSource;
 import java.io.IOException;
@@ -44,6 +51,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
+import java.util.stream.Collectors;
 
 import static org.nrg.framework.jcache.JCacheHelper.JCACHE_PROVIDER_DEFAULT;
 import static org.nrg.framework.jcache.JCacheHelper.JCACHE_PROVIDER_ENV;
@@ -55,10 +63,11 @@ import static org.nrg.framework.jcache.JCacheHelper.JCACHE_URI_ENV;
  * production code and should eventually be refactored into an NRG test tools library.
  */
 @Configuration
-@Import(CachingConfiguration.class)
+@EnableCaching
 @EnableTransactionManagement
+@ComponentScan("org.nrg.framework.jcache")
 @Slf4j
-public class OrmTestConfiguration {
+public class OrmTestConfiguration extends JCacheConfigurerSupport {
     @Value("${jdbc.driver.class:org.h2.Driver}")
     private String  _jdbcDriverClass;
     // Note: if MODE=PostgreSQL is in the URL, the dialect must be a PostgreSQL dialect or some operations will fail.
@@ -85,6 +94,17 @@ public class OrmTestConfiguration {
     private String  _cacheProvider;
     @Value("${" + JCACHE_URI_ENV + ":" + JCACHE_URI_DEFAULT + "}")
     private String  _cacheUri;
+
+    @Bean
+    @Override
+    public org.springframework.cache.CacheManager cacheManager() {
+        return new JCacheCacheManager(getCachingProvider().getCacheManager());
+    }
+
+    @Bean
+    public KeyGenerator defaultHibernateEntityCacheKeyGenerator() {
+        return new DefaultHibernateEntityCacheKeyGenerator();
+    }
 
     @Bean
     public DataSource dataSource() {
@@ -179,5 +199,14 @@ public class OrmTestConfiguration {
      */
     protected Map<String, String> getExtraHibernateProperties() {
         return Collections.emptyMap();
+    }
+
+    private CachingProvider getCachingProvider() {
+        List<CachingProvider> providers = GenericUtils.convertToTypedList(Caching.getCachingProviders());
+        log.debug("Found {} caching providers: {}", providers.size(), providers.stream().map(CachingProvider::getClass).map(Class::getName).collect(Collectors.joining(", ")));
+        if (providers.size() == 1) {
+            return Caching.getCachingProvider();
+        }
+        return Caching.getCachingProvider(_cacheProvider);
     }
 }

@@ -12,17 +12,8 @@ package org.nrg.framework.generics;
 import static org.nrg.framework.utilities.Reflection.getParameterizedTypeForClass;
 
 abstract public class AbstractParameterizedWorker<E> {
-
     protected AbstractParameterizedWorker() {
-        this(null);
-    }
-
-    protected AbstractParameterizedWorker(final Class<E> clazz) {
-        if (clazz != null) {
-            _parameterizedType = clazz;
-        } else {
-            _parameterizedType = getParameterizedTypeForClass(getClass());
-        }
+        _parameterizedType = getParameterizedTypeForClass(getClass());
     }
 
     @SuppressWarnings("unused")

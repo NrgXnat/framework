@@ -5,6 +5,7 @@ import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
 import org.apache.commons.collections.MapUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.tuple.Pair;
 import org.nrg.framework.ajax.PaginatedRequest;
 
@@ -36,6 +37,6 @@ public abstract class HibernatePaginatedRequest extends PaginatedRequest {
     }
 
     public Pair<SortDir, String> getOrder() {
-        return Pair.of(getSortDir(), getSortColumn());
+        return StringUtils.isBlank(getSortColumn()) ? null : Pair.of(getSortDir(), getSortColumn());
     }
 }

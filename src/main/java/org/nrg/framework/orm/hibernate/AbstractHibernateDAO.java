@@ -9,6 +9,9 @@
 
 package org.nrg.framework.orm.hibernate;
 
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.experimental.Accessors;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.tuple.Pair;
@@ -40,7 +43,6 @@ import javax.persistence.criteria.Predicate;
 import javax.persistence.criteria.Root;
 import javax.persistence.metamodel.EntityType;
 import java.io.Serializable;
-import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -51,6 +53,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+@Getter(AccessLevel.PROTECTED)
+@Accessors(prefix = "_")
 @Slf4j
 public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extends AbstractParameterizedWorker<E> implements BaseHibernateDAO<E> {
     public static final String DEFAULT_CACHE_REGION = "nrg";
@@ -60,40 +64,26 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
     private static final String HQL_EXISTS_BODY  = "select 1 from ${type} where ";
     private static final String HQL_EXISTS_WHERE = "${property} = :${property}";
 
-    private final String  _hqlExistsBody;
-    private final boolean _isAuditable;
-    private final String  _cacheRegion;
-
-    private       SessionFactory        _factory;
-    private       EntityManager         _entityManager;
-    private       EntityType<E>         _entityType;
+    private final String                _hqlExistsBody;
+    private final boolean               _isAuditable;
+    private final String                _cacheRegion;
     @SuppressWarnings({"FieldCanBeLocal", "unused"})
     private final Map<String, Class<?>> _propertyTypes;
     // TODO: We should be able to use the property types map to inform the
     //  column type(s) as in #distinct(), but how to do so with parameterization?
 
+    private SessionFactory _factory;
+    private EntityManager  _entityManager;
+    private EntityType<E>  _entityType;
+
     protected AbstractHibernateDAO() {
-        this(null, null);
+        this(null);
     }
 
-    @SuppressWarnings("unused")
-    protected AbstractHibernateDAO(final Class<E> clazz) {
-        this(clazz, null);
-    }
-
-    @SuppressWarnings("unused")
     protected AbstractHibernateDAO(final SessionFactory factory) {
-        this(null, factory);
-    }
-
-    private AbstractHibernateDAO(final Class<E> clazz, final SessionFactory factory) {
-        super(clazz);
-
         if (factory != null) {
-            log.debug("Adding session factory in constructor: {}", factory.hashCode());
             setSessionFactory(factory);
         }
-
         final Class<E> parameterizedType = getParameterizedType();
         _isAuditable   = HibernateUtils.isAuditable(parameterizedType);
         _cacheRegion   = extractCacheRegion(parameterizedType);
@@ -102,14 +92,16 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
     }
 
     /**
-     * {@inheritDoc}
+     * Sets the DAO's session factory. This is annotated as <pre>@Autowired</pre> and will be set to an instance from
+     * the application context if available.
+     *
+     * @param factory The session factory to set
      */
     @Autowired
-    @Override
     public void setSessionFactory(final SessionFactory factory) {
         log.debug("Setting session factory in setter: {}", factory.hashCode());
         _factory       = factory;
-        _entityManager = getEntityManager();
+        _entityManager = _factory.createEntityManager();
         _entityType    = _entityManager.getMetamodel().entity(getParameterizedType());
     }
 
@@ -180,7 +172,7 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
     }
 
     /**
-     * @see BaseHibernateDAO#findAll()
+     * {@inheritDoc}
      */
     @Override
     public List<E> findAll() {
@@ -188,7 +180,7 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
     }
 
     /**
-     * @see BaseHibernateDAO#findAllEnabled()
+     * {@inheritDoc}
      */
     @Override
     public List<E> findAllEnabled() {
@@ -196,10 +188,11 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
     }
 
     /**
-     * @see BaseHibernateDAO#findPaginated(HibernatePaginatedRequest paginatedRequest)
+     * {@inheritDoc}
      */
     @Override
     public List<E> findPaginated(final HibernatePaginatedRequest request) {
+        // TODO: This should be converted to use QueryBuilder...
         CriteriaBuilder  criteriaBuilder = _entityManager.getCriteriaBuilder();
         CriteriaQuery<E> criteriaQuery   = criteriaBuilder.createQuery(getParameterizedType());
         Root<E>          root            = criteriaQuery.from(_entityType);
@@ -220,11 +213,13 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
         criteriaQuery.where(criteriaBuilder.and(predicates.toArray(new Predicate[0])));
 
         if (request.getSortBys().isEmpty()) {
-            Pair<PaginatedRequest.SortDir, String> order      = request.getOrder();
-            Expression<Object>                     sortColumn = root.get(order.getValue());
-            criteriaQuery.orderBy(order.getKey() == PaginatedRequest.SortDir.ASC
-                                  ? criteriaBuilder.asc(sortColumn)
-                                  : criteriaBuilder.desc(sortColumn));
+            Pair<PaginatedRequest.SortDir, String> order = request.getOrder();
+            if (order != null) {
+                Expression<Object> sortColumn = root.get(order.getValue());
+                criteriaQuery.orderBy(order.getKey() == PaginatedRequest.SortDir.ASC
+                                      ? criteriaBuilder.asc(sortColumn)
+                                      : criteriaBuilder.desc(sortColumn));
+            }
         } else {
             criteriaQuery.orderBy(request.getSortBys()
                                          .stream()
@@ -246,11 +241,17 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
         return query.getResultList();
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public long countAll() {
         return newQueryBuilder().count();
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public long countAllEnabled() {
         QueryBuilder<E> builder = newQueryBuilder();
@@ -280,27 +281,121 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
         return queryBuilder.getResults();
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     @Nonnull
     public List<E> findByProperty(final String property, final Object value) {
-        return findByProperties(parameters(property, value));
+        return findByProperties(parameters(property, value), 0, 0, Collections.emptyList());
     }
 
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    @Nonnull
+    public List<E> findByProperty(String property, Object value, int offset, int pageSize) {
+        return findByProperties(parameters(property, value), offset, pageSize, Collections.emptyList());
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    @Nonnull
+    public List<E> findByProperty(final String property, Object value, Pair<PaginatedRequest.SortDir, String> ordering) {
+        return findByProperties(parameters(property, value), 0, 0, Collections.singletonList(ordering));
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    @Nonnull
+    public List<E> findByProperty(final String property, Object value, List<Pair<PaginatedRequest.SortDir, String>> ordering) {
+        return findByProperties(parameters(property, value), 0, 0, ordering);
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    @Nonnull
+    public List<E> findByProperty(String property, Object value, int offset, int pageSize, Pair<PaginatedRequest.SortDir, String> ordering) {
+        return findByProperties(parameters(property, value), offset, pageSize, Collections.singletonList(ordering));
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    @Nonnull
+    public List<E> findByProperty(final String property, Object value, int offset, int pageSize, List<Pair<PaginatedRequest.SortDir, String>> ordering) {
+        return findByProperties(parameters(property, value), offset, pageSize, ordering);
+    }
+
+    /**
+     * {@inheritDoc}
+     */
     @Override
     @Nonnull
     public List<E> findByProperties(final Map<String, Object> properties) {
-        return findByProperties(properties, 0, 0);
+        return findByProperties(properties, 0, 0, Collections.emptyList());
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     @Nonnull
     public List<E> findByProperties(final Map<String, Object> properties, int offset, int pageSize) {
+        return findByProperties(properties, offset, pageSize, Collections.emptyList());
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    @Nonnull
+    public List<E> findByProperties(final Map<String, Object> properties, Pair<PaginatedRequest.SortDir, String> ordering) {
+        return findByProperties(properties, 0, 0, Collections.singletonList(ordering));
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    @Nonnull
+    public List<E> findByProperties(final Map<String, Object> properties, int offset, int pageSize, Pair<PaginatedRequest.SortDir, String> ordering) {
+        return findByProperties(properties, offset, pageSize, Collections.singletonList(ordering));
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    @Nonnull
+    public List<E> findByProperties(final Map<String, Object> properties, List<Pair<PaginatedRequest.SortDir, String>> ordering) {
+        return findByProperties(properties, 0, 0, ordering);
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    @Nonnull
+    public List<E> findByProperties(final Map<String, Object> properties, int offset, int pageSize, List<Pair<PaginatedRequest.SortDir, String>> ordering) {
         checkEnabledParameter(properties);
         final QueryBuilder<E> builder = newQueryBuilder();
         builder.where(builder.and(properties));
+        builder.orderBy(ordering);
         return builder.firstResult(offset).pageSize(pageSize).getResults();
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public E findByUniqueProperty(final String property, final Object value) {
         List<E> matches = findByProperty(property, value);
@@ -310,6 +405,9 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
         return matches.isEmpty() ? null : matches.get(0);
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public E findByUniqueProperties(final Map<String, Object> properties) {
         List<E> matches = findByProperties(properties);
@@ -320,7 +418,7 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
     }
 
     /**
-     * @see BaseHibernateDAO#findById(long)
+     * {@inheritDoc}
      */
     @Override
     public E findById(final long id) {
@@ -328,7 +426,7 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
     }
 
     /**
-     * @see BaseHibernateDAO#findById(long, boolean)
+     * {@inheritDoc}
      */
     @Override
     public E findById(final long id, final boolean lock) {
@@ -336,7 +434,7 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
     }
 
     /**
-     * @see BaseHibernateDAO#findEnabledById(long)
+     * {@inheritDoc}
      */
     @Override
     public E findEnabledById(final long id) {
@@ -344,7 +442,7 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
     }
 
     /**
-     * @see BaseHibernateDAO#findEnabledById(long, boolean)
+     * {@inheritDoc}
      */
     @Override
     public E findEnabledById(final long id, final boolean lock) {
@@ -402,16 +500,16 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
         }
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public void flush() {
         getSession().flush();
     }
 
     /**
-     * Method to initialize entity. By default, calls {@link org.hibernate.Hibernate#initialize(Object)}, but this
-     * can be overridden.
-     *
-     * @param entity Entity object to initialize.
+     * {@inheritDoc}
      */
     @Override
     public void initialize(final E entity) {
@@ -466,6 +564,14 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
         return parameterMap(property1, value1, property2, value2, property3, value3, property4, value4, property5, value5, property6, value6, property7, value7, property8, value8);
     }
 
+    protected static Pair<PaginatedRequest.SortDir, String> asc(final String column) {
+        return Pair.of(PaginatedRequest.SortDir.ASC, column);
+    }
+
+    protected static Pair<PaginatedRequest.SortDir, String> desc(final String column) {
+        return Pair.of(PaginatedRequest.SortDir.DESC, column);
+    }
+
     @SuppressWarnings("unused")
     protected E getEntityFromResult(final Object result) {
         if (result == null) {
@@ -481,23 +587,6 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
             }
         }
         return null;
-    }
-
-    /**
-     * Returns the current entity manager.
-     *
-     * @return The current entity manager if available.
-     */
-    protected EntityManager getEntityManager() {
-        if (_entityManager == null) {
-            try {
-                _entityManager = _factory.createEntityManager();
-            } catch (HibernateException exception) {
-                log.error("Trying to get session for parameterized type: {}", getParameterizedType(), exception);
-                throw exception;
-            }
-        }
-        return _entityManager;
     }
 
     /**

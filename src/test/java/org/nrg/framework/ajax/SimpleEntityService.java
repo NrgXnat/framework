@@ -32,4 +32,8 @@ public interface SimpleEntityService extends BaseHibernateService<SimpleEntity> 
     Optional<SimpleEntity> findByIdAndUsername(final long id, final String username);
 
     List<SimpleEntity> findByExample(final SimpleEntity example, String... excludedProperties);
+
+    List<SimpleEntity> findByNamesAndDescription(List<String> names, String description);
+
+    List<SimpleEntity> findByNamesAndTotal(List<String> names, int total);
 }
