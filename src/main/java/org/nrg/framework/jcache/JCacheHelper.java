@@ -38,7 +38,7 @@ import java.util.function.Predicate;
 @Getter
 @Accessors(prefix = "_")
 @Slf4j
-public class JCacheHelper implements InitializingBean {
+public class JCacheHelper {
     public static final Predicate<String> IS_REDISSON               = cacheUri -> StringUtils.containsIgnoreCase(cacheUri, "redisson");
     public static final String            EHCACHE_PROVIDER_DEFAULT  = "org.ehcache.jsr107.EhcacheCachingProvider";
     public static final String            EHCACHE_URI_DEFAULT       = "jcache-ehcache.xml";
@@ -66,11 +66,6 @@ public class JCacheHelper implements InitializingBean {
         return IS_REDISSON.test(cacheUri)
                ? JCacheHelper.REDISSON_PROVIDER_DEFAULT
                : JCacheHelper.EHCACHE_PROVIDER_DEFAULT;
-    }
-
-    @Override
-    public void afterPropertiesSet() throws Exception {
-        getCache(AbstractHibernateEntityService.CACHE_XNAT_ENTITIES_BY_ID, String.class, BaseHibernateEntity.class);
     }
 
     public javax.cache.CacheManager getJCacheCacheManager() {
