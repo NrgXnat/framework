@@ -3,14 +3,10 @@ package org.nrg.framework.jcache;
 import lombok.Getter;
 import lombok.experimental.Accessors;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.nrg.framework.generics.GenericUtils;
-import org.nrg.framework.orm.hibernate.AbstractHibernateEntityService;
-import org.nrg.framework.orm.hibernate.BaseHibernateEntity;
 import org.redisson.config.Config;
 import org.redisson.jcache.configuration.RedissonConfiguration;
-import org.springframework.beans.factory.InitializingBean;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.cache.CacheManager;
@@ -21,6 +17,7 @@ import org.springframework.stereotype.Service;
 import javax.annotation.Nonnull;
 import javax.cache.Cache;
 import javax.cache.CacheException;
+import javax.cache.Caching;
 import javax.cache.configuration.CompleteConfiguration;
 import javax.cache.configuration.Configuration;
 import javax.cache.configuration.FactoryBuilder;
@@ -28,11 +25,13 @@ import javax.cache.configuration.MutableCacheEntryListenerConfiguration;
 import javax.cache.configuration.MutableConfiguration;
 import javax.cache.expiry.CreatedExpiryPolicy;
 import javax.cache.expiry.Duration;
+import javax.cache.spi.CachingProvider;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.List;
 import java.util.Properties;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 
 @Service
 @Getter
@@ -68,12 +67,26 @@ public class JCacheHelper {
                : JCacheHelper.EHCACHE_PROVIDER_DEFAULT;
     }
 
+
+    public static CachingProvider getCachingProvider(final String cacheProvider) {
+        List<CachingProvider> providers = GenericUtils.convertToTypedList(Caching.getCachingProviders());
+        log.debug("Found {} caching providers: {}", providers.size(), providers.stream().map(CachingProvider::getClass).map(Class::getName).collect(Collectors.joining(", ")));
+        if (providers.size() == 1) {
+            return Caching.getCachingProvider();
+        }
+        return Caching.getCachingProvider(cacheProvider);
+    }
+
     public javax.cache.CacheManager getJCacheCacheManager() {
         return ((JCacheCacheManager) _springCacheManager).getCacheManager();
     }
 
     public List<String> getCacheNames() {
         return GenericUtils.convertToTypedList(getJCacheCacheManager().getCacheNames());
+    }
+
+    public <K, V> Cache<K, V> getCache(final String cacheName) {
+        return getJCacheCacheManager().getCache(cacheName);
     }
 
     public <K, V> Cache<K, V> getCache(final String cacheName, final Class<K> keyType, final Class<V> valueType) {
@@ -91,11 +104,13 @@ public class JCacheHelper {
         return createCache(cacheName, keyType, valueType);
     }
 
-    public <K, V> org.springframework.cache.Cache getSpringCache(final String cacheName, final Class<K> keyType, final Class<V> valueType) {
-        return ObjectUtils.getIfNull(getSpringCacheManager().getCache(cacheName), () -> {
-            createCache(cacheName, keyType, valueType);
-            return getSpringCacheManager().getCache(cacheName);
-        });
+    public org.springframework.cache.Cache getSpringCache(final String cacheName) {
+        log.info("Trying to get the cache {} from the Spring cache manager", cacheName);
+        return getSpringCacheManager().getCache(cacheName);
+    }
+
+    public Object getNativeCache(final String cacheName) {
+        return getSpringCache(cacheName).getNativeCache();
     }
 
     @Nonnull

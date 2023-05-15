@@ -146,7 +146,11 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
         if (_isAuditable) {
             entity.setEnabled(false);
             entity.setDisabled(new Date());
-            getSession().update(entity);
+            try {
+                getSession().update(entity);
+            } catch (HibernateException e) {
+                getSession().merge(entity);
+            }
         } else {
             getSession().delete(entity);
         }

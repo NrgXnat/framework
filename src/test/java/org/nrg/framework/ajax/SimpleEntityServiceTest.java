@@ -25,6 +25,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.nrg.framework.ajax.hibernate.HibernateFilter;
 import org.nrg.framework.jcache.JCacheHelper;
 import org.nrg.framework.orm.hibernate.AbstractHibernateEntity;
+import org.nrg.framework.orm.hibernate.BaseHibernateEntity;
 import org.nrg.framework.services.SerializerService;
 import org.springframework.test.annotation.DirtiesContext;
 import org.nrg.framework.utilities.StreamUtils;
@@ -32,6 +33,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
 
+import javax.cache.Cache;
+import javax.cache.CacheException;
 import javax.validation.ConstraintViolationException;
 import java.io.IOException;
 import java.time.Duration;
@@ -110,9 +113,15 @@ public class SimpleEntityServiceTest {
     @Test
     public void testCachesExist() {
         final List<String> jCacheCaches = StreamUtils.asStream(_helper.getJCacheCacheManager().getCacheNames().iterator()).collect(Collectors.toList());
-        log.info("Found {} caches from the JCacheCacheManager: {}", jCacheCaches.size(), String.join(", ", jCacheCaches));
+        assertThat(jCacheCaches).isNotNull().isNotEmpty().hasSize(2).containsExactlyInAnyOrder("simpleEntityById", "simpleEntityByName");
+        _helper.getSpringCache("simpleEntityById").put(1L, SimpleEntity.builder().name("name").username("username").value(12L).description("description").price(3.25f).total(3).warpSpeed(4.23).build());
         final List<String> springCaches = StreamUtils.asStream(_helper.getSpringCacheManager().getCacheNames().iterator()).collect(Collectors.toList());
-        log.info("Found {} caches from the SpringCacheManager: {}", springCaches.size(), String.join(", ", springCaches));
+        assertThat(springCaches).isNotNull().isNotEmpty().contains("simpleEntityById");
+        final SimpleEntity entity = (SimpleEntity) _helper.getCache("simpleEntityById").get(1L);
+        assertThat(entity).isNotNull().extracting(SimpleEntity::getName, SimpleEntity::getUsername, SimpleEntity::getValue).contains("name", "username", 12L);
+        assertThrows(CacheException.class, () -> _helper.getCache("simpleEntityById", Long.class, BaseHibernateEntity.class));
+        final Cache<Long, SimpleEntity> simpleEntityByIdCache = _helper.getCache("simpleEntityById", Long.class, SimpleEntity.class);
+        log.info("Got cache simpleEntityById, it is a {} instance", simpleEntityByIdCache.getClass());
     }
 
     @Test
@@ -289,9 +298,9 @@ public class SimpleEntityServiceTest {
                                                                                        .put(4, request5)
                                                                                        .put(5, request6)
                                                                                        .build();
-        assertThat(requestsByIndex.get(4).equals(request5)).isTrue();
+        assertThat(requestsByIndex.get(4)).isEqualTo(request5);
         final List<SimpleEntityPaginatedRequest> requests = json.stream().map(this::toRequest).collect(Collectors.toList());
-        assertThat(requestsByIndex.get(4).equals(requests.get(4))).isTrue();
+        assertThat(requestsByIndex.get(4)).isEqualTo(requests.get(4));
 
         assertThat(requests).isNotNull().isNotEmpty().hasSize(6).containsExactlyInAnyOrder(request1, request2, request3, request4, request5, request6);
 

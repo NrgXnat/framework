@@ -13,16 +13,15 @@ import lombok.extern.slf4j.Slf4j;
 import org.hibernate.SessionFactory;
 import org.hibernate.boot.model.naming.ImplicitNamingStrategyLegacyHbmImpl;
 import org.hibernate.boot.model.naming.PhysicalNamingStrategy;
-import org.nrg.framework.generics.GenericUtils;
+import org.nrg.framework.exceptions.NrgServiceRuntimeException;
 import org.nrg.framework.jcache.DefaultHibernateEntityCacheKeyGenerator;
+import org.nrg.framework.jcache.JCacheHelper;
 import org.nrg.framework.orm.DatabaseHelper;
 import org.nrg.framework.orm.hibernate.AggregatedAnnotationSessionFactoryBean;
 import org.nrg.framework.orm.hibernate.HibernateEntityPackageList;
 import org.nrg.framework.orm.hibernate.PrefixedPhysicalNamingStrategy;
-import org.nrg.framework.utilities.BasicXnatResourceLocator;
 import org.springframework.beans.factory.FactoryBean;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.beans.factory.config.PropertiesFactoryBean;
 import org.springframework.cache.annotation.EnableCaching;
@@ -41,8 +40,6 @@ import org.springframework.transaction.annotation.EnableTransactionManagement;
 import org.springframework.transaction.support.ResourceTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import javax.cache.Caching;
-import javax.cache.spi.CachingProvider;
 import javax.persistence.EntityManager;
 import javax.sql.DataSource;
 import java.io.IOException;
@@ -51,7 +48,6 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
-import java.util.stream.Collectors;
 
 import static org.nrg.framework.jcache.JCacheHelper.JCACHE_PROVIDER_DEFAULT;
 import static org.nrg.framework.jcache.JCacheHelper.JCACHE_PROVIDER_ENV;
@@ -98,7 +94,7 @@ public class OrmTestConfiguration extends JCacheConfigurerSupport {
     @Bean
     @Override
     public org.springframework.cache.CacheManager cacheManager() {
-        return new JCacheCacheManager(getCachingProvider().getCacheManager());
+        return new JCacheCacheManager(JCacheHelper.getCachingProvider(_cacheProvider).getCacheManager());
     }
 
     @Bean
@@ -128,7 +124,7 @@ public class OrmTestConfiguration extends JCacheConfigurerSupport {
     }
 
     @Bean
-    public PropertiesFactoryBean hibernateProperties() throws IOException {
+    public PropertiesFactoryBean hibernateProperties() {
         final Properties properties = new Properties();
         properties.setProperty("hibernate.dialect", _dialect);
         properties.setProperty("hibernate.hbm2ddl.auto", _hbm2ddlAuto);
@@ -137,7 +133,7 @@ public class OrmTestConfiguration extends JCacheConfigurerSupport {
         properties.setProperty("hibernate.cache.use_query_cache", Boolean.toString(_useQueryCache));
         properties.setProperty("hibernate.cache.region.factory_class", _regionFactoryClass);
         properties.setProperty("hibernate.javax.cache.provider", _cacheProvider);
-        properties.setProperty("hibernate.javax.cache.uri", BasicXnatResourceLocator.getResource(_cacheUri).getURI().toString());
+        properties.setProperty("hibernate.javax.cache.uri", _cacheUri);
         properties.setProperty("hibernate.javax.cache.missing_cache_strategy", "create");
 
         getExtraHibernateProperties().forEach(properties::setProperty);
@@ -148,16 +144,19 @@ public class OrmTestConfiguration extends JCacheConfigurerSupport {
     }
 
     @Bean
-    public FactoryBean<SessionFactory> sessionFactory(final DataSource dataSource,
-                                                      @Qualifier("hibernateProperties") final Properties properties,
-                                                      final PhysicalNamingStrategy physicalNamingStrategy,
-                                                      @Autowired(required = false) final List<HibernateEntityPackageList> packageLists) {
+    public FactoryBean<SessionFactory> sessionFactory(@Autowired(required = false) final List<HibernateEntityPackageList> packageLists) {
+        final Properties properties;
+        try {
+            properties = hibernateProperties().getObject();
+        } catch (IOException e) {
+            throw new NrgServiceRuntimeException("An error occurred trying to get the Hibernate properties", e);
+        }
         final AggregatedAnnotationSessionFactoryBean bean = new AggregatedAnnotationSessionFactoryBean();
-        bean.setEntityPackageLists(packageLists);
-        bean.setDataSource(dataSource);
+        bean.setDataSource(dataSource());
         bean.setHibernateProperties(properties);
+        bean.setEntityPackageLists(packageLists);
         bean.setImplicitNamingStrategy(new ImplicitNamingStrategyLegacyHbmImpl());
-        bean.setPhysicalNamingStrategy(physicalNamingStrategy);
+        bean.setPhysicalNamingStrategy(physicalNamingStrategy());
         return bean;
     }
 
@@ -199,14 +198,5 @@ public class OrmTestConfiguration extends JCacheConfigurerSupport {
      */
     protected Map<String, String> getExtraHibernateProperties() {
         return Collections.emptyMap();
-    }
-
-    private CachingProvider getCachingProvider() {
-        List<CachingProvider> providers = GenericUtils.convertToTypedList(Caching.getCachingProviders());
-        log.debug("Found {} caching providers: {}", providers.size(), providers.stream().map(CachingProvider::getClass).map(Class::getName).collect(Collectors.joining(", ")));
-        if (providers.size() == 1) {
-            return Caching.getCachingProvider();
-        }
-        return Caching.getCachingProvider(_cacheProvider);
     }
 }
