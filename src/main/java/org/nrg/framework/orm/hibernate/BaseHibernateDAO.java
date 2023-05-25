@@ -94,6 +94,23 @@ public interface BaseHibernateDAO<E extends BaseHibernateEntity> {
     long countAllEnabled();
 
     /**
+     * Returns the number of entities of the parameterized type stored in the database that have the specified value for
+     * the indicated property.
+     *
+     * @return The number of entities of the parameterized type with the indicated property value.
+     */
+    long countByProperty(String property, Object value);
+
+    /**
+     * Returns the number of entities with properties matching the values in the submitted properties.
+     *
+     * @param properties A map of the property names and values on which to search
+     *
+     * @return The number of entities whose values for the specified properties matches the given values.
+     */
+    long countByProperties(Map<String, Object> properties);
+
+    /**
      * Finds all entities with a value of <pre>value</pre> for the specified property.
      *
      * @param property The name of the property on which to search

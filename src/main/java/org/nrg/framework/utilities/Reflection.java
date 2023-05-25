@@ -33,6 +33,7 @@ import java.net.JarURLConnection;
 import java.net.URL;
 import java.net.URLDecoder;
 import java.util.*;
+import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
@@ -129,6 +130,35 @@ public class Reflection {
         }
         //noinspection unchecked
         return (Class<T>) parameterizedType.getActualTypeArguments()[0];
+    }
+
+    public static Map<ParameterizedType, List<Type>> getParameterizedTypesForClass(final Class<?> clazz) {
+        final List<Type> supers = getParameterizedSupers(clazz);
+        return supers.stream()
+                     .filter(ParameterizedType.class::isInstance)
+                     .map(ParameterizedType.class::cast).collect(Collectors.toMap(Function.identity(), type -> Arrays.asList(type.getActualTypeArguments())));
+    }
+
+    public static List<Type> getParameterizedSupers(final Type type) {
+        if (type == null) {
+            return Collections.emptyList();
+        }
+        List<Type> types = new ArrayList<>();
+        Class<?>   clazz;
+        if (type instanceof Class) {
+            clazz = (Class<?>) type;
+        } else {
+            clazz = (Class<?>) ((ParameterizedType) type).getRawType();
+        }
+        if (!clazz.isInterface()) {
+            final Type superclass = clazz.getGenericSuperclass();
+            if (superclass != null && !superclass.equals(Object.class)) {
+                types.add(superclass);
+            }
+        }
+        types.addAll(Arrays.asList(clazz.getGenericInterfaces()));
+        types.addAll(types.stream().map(Reflection::getParameterizedSupers).flatMap(Collection::stream).collect(Collectors.toList()));
+        return types;
     }
 
     /**
@@ -295,7 +325,7 @@ public class Reflection {
     }
 
     @SafeVarargs
-    public static Map<String, Class<?>>  getProperties(final Class<?> clazz, final Predicate<? super Method>... predicates) {
+    public static Map<String, Class<?>> getProperties(final Class<?> clazz, final Predicate<? super Method>... predicates) {
         return getProperties(clazz, null, predicates);
     }
 
@@ -306,9 +336,9 @@ public class Reflection {
 
     @SafeVarargs
     public static Map<String, Class<?>> getProperties(final Class<?> clazz, final Class<?> terminator, final Predicate<? super Method>... predicates) {
-        final List<Method> getters    = getGetters(clazz, terminator, predicates);
-        final List<String> all = getters.stream().map(Method::getName).map(PropertiesUtils::propertize).collect(Collectors.toList());
-        final Set<String> distinct = new HashSet<>(all);
+        final List<Method> getters  = getGetters(clazz, terminator, predicates);
+        final List<String> all      = getters.stream().map(Method::getName).map(PropertiesUtils::propertize).collect(Collectors.toList());
+        final Set<String>  distinct = new HashSet<>(all);
         log.debug("Found {} properties without distinct, {} distinct properties", all.size(), distinct.size());
         return getters.stream().collect(Collectors.toMap(method -> PropertiesUtils.propertize(method.getName()), Method::getReturnType));
     }

@@ -30,6 +30,20 @@ public class StreamUtils {
     }
 
     /**
+     * Creates a stream from the first argument and any other objects specified as parameters.
+     *
+     * @param first  The first item in the list
+     * @param others Any other items in the list
+     * @param <T>    The type of objects in the list
+     *
+     * @return A stream with the first parameter as the first item and any other objects in order behind it.
+     */
+    @SafeVarargs
+    public static <T> Stream<T> asStream(T first, T... others) {
+        return Stream.concat(Stream.of(first), Arrays.stream(others));
+    }
+
+    /**
      * Converts the submitted enumeration to a stream.
      *
      * @param enumeration The enumeration to convert
@@ -185,9 +199,18 @@ public class StreamUtils {
         return partitioned;
     }
 
+    /**
+     * Creates a list from the first argument and any other objects specified as parameters.
+     *
+     * @param first  The first item in the list
+     * @param others Any other items in the list
+     * @param <T>    The type of objects in the list
+     *
+     * @return A list with the first parameter as the first item and any other objects in order behind it.
+     */
     @SafeVarargs
     public static <T> List<T> asList(T first, T... others) {
-        return Stream.concat(Stream.of(first), Arrays.stream(others)).collect(Collectors.toList());
+        return asStream(first, others).collect(Collectors.toList());
     }
 
     private static <K, V> Map<K, V> reduceMapByKey(final Map<K, V> map, final Predicate<Map.Entry<K, V>> predicate) {

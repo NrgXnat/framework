@@ -96,6 +96,13 @@ public interface BaseHibernateService<E extends BaseHibernateEntity> extends Nrg
     void update(E entity);
 
     /**
+     * Saves or updates the submitted entity as appropriate.
+     *
+     * @param entity The entity to save or update
+     */
+    void saveOrUpdate(E entity);
+
+    /**
      * Deletes the entity with the specified ID from the system.
      *
      * @param id The ID of the entity to be deleted.
@@ -138,7 +145,26 @@ public interface BaseHibernateService<E extends BaseHibernateEntity> extends Nrg
      *
      * @return A count of all the active enabled objects of the service's parameterized type.
      */
+    @SuppressWarnings("unused")
     long getCount();
+
+    /**
+     * Gives a count of the number of objects of the service's parameterized type that have a property with the
+     * indicated value.
+     *
+     * @return A count of the objects of the service's parameterized type with the specified property value.
+     */
+    @SuppressWarnings("unused")
+    long getCount(String property, Object value);
+
+    /**
+     * Gives a count of the number of objects of the service's parameterized type that have properties with the
+     * corresponding values.
+     *
+     * @return A count of the objects of the service's parameterized type with the specified property values.
+     */
+    @SuppressWarnings("unused")
+    long getCount(Map<String, Object> properties);
 
     /**
      * Gives a count of the total number of enabled objects of the service's parameterized type, including those that are inactive or disabled.
@@ -277,6 +303,7 @@ public interface BaseHibernateService<E extends BaseHibernateEntity> extends Nrg
     /**
      * Flushes the underlying session.
      */
+    @SuppressWarnings("unused")
     void flush();
 
     /**
@@ -288,7 +315,6 @@ public interface BaseHibernateService<E extends BaseHibernateEntity> extends Nrg
      * @return The available revision numbers for the specified entity.
      */
     @SuppressWarnings("unused")
-    @Transactional
     List<Number> getRevisions(long id);
 
     /**
@@ -301,7 +327,6 @@ public interface BaseHibernateService<E extends BaseHibernateEntity> extends Nrg
      * @return The requested revision of the specified entity.
      */
     @SuppressWarnings("unused")
-    @Transactional
     E getRevision(final long id, final Number revision);
 
     /**

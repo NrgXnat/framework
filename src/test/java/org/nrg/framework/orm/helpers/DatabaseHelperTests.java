@@ -1,8 +1,5 @@
 package org.nrg.framework.orm.helpers;
 
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.nrg.framework.orm.DatabaseHelper.getFunctionParameterSource;
-
 import lombok.Getter;
 import lombok.Setter;
 import org.junit.jupiter.api.Disabled;
@@ -12,20 +9,22 @@ import org.nrg.framework.orm.DatabaseHelper;
 import org.nrg.framework.test.OrmTestConfiguration;
 import org.nrg.framework.utilities.BasicXnatResourceLocator;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.test.annotation.Rollback;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.io.IOException;
 import java.sql.SQLException;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.nrg.framework.orm.DatabaseHelper.getFunctionParameterSource;
+
 @ExtendWith(SpringExtension.class)
 @ContextConfiguration(classes = OrmTestConfiguration.class)
-@Transactional(transactionManager = "transactionManager")
-@Rollback
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
 public class DatabaseHelperTests {
     @Autowired
     public void setDatabaseHelper(final DatabaseHelper helper) {
@@ -51,6 +50,9 @@ public class DatabaseHelperTests {
         final List<TestData> doubleObjects = _helper.callFunction("GET_DATA", getFunctionParameterSource("groupId", "double"), TestData.class);
         assertThat(singleObjects).isNotNull().isNotEmpty().hasSize(10);
         assertThat(doubleObjects).isNotNull().isNotEmpty().hasSize(10);
+
+        final List<Map<String, Object>> activeCounts = _helper.callFunction("get_data_active_count", new LinkedHashMap<>());
+        assertThat(activeCounts).isNotNull();
     }
 
     @Test

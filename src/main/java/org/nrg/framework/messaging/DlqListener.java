@@ -24,7 +24,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jms.annotation.JmsListener;
 import org.springframework.stereotype.Component;
 
-// TODO: This is to keep the code compatible with Java 7. Remove and convert when migrating to post-Java 7.
 @Component
 @Slf4j
 public class DlqListener {

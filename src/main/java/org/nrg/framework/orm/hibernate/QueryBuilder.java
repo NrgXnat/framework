@@ -3,6 +3,7 @@ package org.nrg.framework.orm.hibernate;
 import com.google.common.annotations.Beta;
 import lombok.Builder;
 import lombok.Data;
+import lombok.Value;
 import lombok.experimental.Accessors;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.ObjectUtils;
@@ -15,6 +16,8 @@ import org.hibernate.UnknownEntityTypeException;
 import org.nrg.framework.ajax.PaginatedRequest;
 
 import javax.persistence.EntityManager;
+import javax.persistence.NoResultException;
+import javax.persistence.NonUniqueResultException;
 import javax.persistence.TypedQuery;
 import javax.persistence.criteria.CriteriaBuilder;
 import javax.persistence.criteria.CriteriaQuery;
@@ -37,6 +40,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -87,8 +91,21 @@ public class QueryBuilder<E extends BaseHibernateEntity> {
                : getBuilder().desc(getBuilder().literal(sortColumn));
     }
 
-    public E getResult() {
-        return createTypedQuery().getSingleResult();
+    /**
+     * Gets a single result from the query. You should only call this when you know your query will return a single
+     * result. If a query returns more than one result, this method will throw <pre>NonUniqueResultException</pre>. If
+     * there are no results for the query the return value is empty.
+     *
+     * @return An optional result or empty if no result was returned internally.
+     *
+     * @throws NonUniqueResultException When more than one result is returned for the query.
+     */
+    public Optional<E> getResult() {
+        try {
+            return Optional.of(createTypedQuery().getSingleResult());
+        } catch (NoResultException e) {
+            return Optional.empty();
+        }
     }
 
     public List<E> getResults() {
@@ -156,19 +173,47 @@ public class QueryBuilder<E extends BaseHibernateEntity> {
     }
 
     public Predicate lt(String property, Object value) {
-        return _builder.lt(_root.get(property), (Number) value);
+        if (Number.class.isAssignableFrom(value.getClass())) {
+            return _builder.lt(_root.get(property), (Number) value);
+        }
+        if (Date.class.isAssignableFrom(value.getClass())) {
+            return _builder.lessThan(_root.get(property), (Date) value);
+        }
+        // CACHING: What other types might fit in here?
+        return null;
     }
 
     public Predicate gt(String property, Object value) {
-        return _builder.gt(_root.get(property), (Number) value);
+        if (Number.class.isAssignableFrom(value.getClass())) {
+            return _builder.gt(_root.get(property), (Number) value);
+        }
+        if (Date.class.isAssignableFrom(value.getClass())) {
+            return _builder.greaterThan(_root.get(property), (Date) value);
+        }
+        // CACHING: What other types might fit in here?
+        return null;
     }
 
     public Predicate le(String property, Object value) {
-        return _builder.le(_root.get(property), (Number) value);
+        if (Number.class.isAssignableFrom(value.getClass())) {
+            return _builder.le(_root.get(property), (Number) value);
+        }
+        if (Date.class.isAssignableFrom(value.getClass())) {
+            return _builder.lessThanOrEqualTo(_root.get(property), (Date) value);
+        }
+        // CACHING: What other types might fit in here?
+        return null;
     }
 
     public Predicate ge(String property, Object value) {
-        return _builder.ge(_root.get(property), (Number) value);
+        if (Number.class.isAssignableFrom(value.getClass())) {
+            return _builder.ge(_root.get(property), (Number) value);
+        }
+        if (Date.class.isAssignableFrom(value.getClass())) {
+            return _builder.greaterThanOrEqualTo(_root.get(property), (Date) value);
+        }
+        // CACHING: What other types might fit in here?
+        return null;
     }
 
     public Predicate in(String property, Collection<?> values) {
@@ -239,9 +284,9 @@ public class QueryBuilder<E extends BaseHibernateEntity> {
 
     public long count(Predicate... predicates) {
         CriteriaQuery<Long> criteriaQuery = getBuilder().createQuery(Long.class);
-        criteriaQuery.from(getEntityType());
-        criteriaQuery.select(getBuilder().count(getRoot())).where(predicates);
-        return _entityManager.createQuery(criteriaQuery).getSingleResult();
+        Root<E>             root          = criteriaQuery.from(_entityType.getJavaType());
+        criteriaQuery.select(getBuilder().count(root)).where(getBuilder().equal(root.get("enabled"), true));
+        return getEntityManager().createQuery(criteriaQuery).getSingleResult();
     }
 
     public long count(List<Predicate> predicates) {

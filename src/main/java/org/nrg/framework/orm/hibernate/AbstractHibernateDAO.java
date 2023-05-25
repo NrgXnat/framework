@@ -13,6 +13,7 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.experimental.Accessors;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.tuple.Pair;
 import org.apache.commons.text.StringSubstitutor;
@@ -34,7 +35,6 @@ import org.nrg.framework.utilities.Reflection;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import javax.annotation.Nonnull;
-import javax.persistence.EntityManager;
 import javax.persistence.Transient;
 import javax.persistence.criteria.CriteriaBuilder;
 import javax.persistence.criteria.CriteriaQuery;
@@ -73,7 +73,6 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
     //  column type(s) as in #distinct(), but how to do so with parameterization?
 
     private SessionFactory _factory;
-    private EntityManager  _entityManager;
     private EntityType<E>  _entityType;
 
     protected AbstractHibernateDAO() {
@@ -100,9 +99,31 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
     @Autowired
     public void setSessionFactory(final SessionFactory factory) {
         log.debug("Setting session factory in setter: {}", factory.hashCode());
-        _factory       = factory;
-        _entityManager = _factory.createEntityManager();
-        _entityType    = _entityManager.getMetamodel().entity(getParameterizedType());
+        _factory = factory;
+    }
+
+    public CriteriaBuilder getCriteriaBuilder() {
+        return getSession().getCriteriaBuilder();
+    }
+
+    public <T> Query<T> createQuery(CriteriaQuery<T> criteriaQuery) {
+        return getSession().createQuery(criteriaQuery);
+    }
+
+    public Query<E> createQuery(String query) {
+        return createQuery(query, getParameterizedType());
+    }
+
+    public <T> Query<T> createQuery(String query, final Class<T> type) {
+        return getSession().createQuery(query, type);
+    }
+
+    public Query<E> createNamedQuery(String queryName) {
+        return createNamedQuery(queryName, getParameterizedType());
+    }
+
+    public <T> Query<T> createNamedQuery(String queryName, Class<T> type) {
+        return getSession().createNamedQuery(queryName, type);
     }
 
     /**
@@ -129,8 +150,6 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
      */
     @Override
     public void update(final E entity) {
-        // TODO: When JPA persistence lifecycle support is working, remove explicit timestamp update.
-        // entity.setTimestamp(new Date());
         try {
             getSession().update(entity);
         } catch (NonUniqueObjectException e) {
@@ -162,13 +181,10 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
     @Override
     public void saveOrUpdate(final E entity) {
         try {
-            final QueryBuilder<E> builder = newQueryBuilder();
-            builder.where(builder.eq("id", entity.getId()));
-            final E existing = builder.getResult();
-            if (existing == null) {
-                create(entity);
-            } else {
+            if (exists("id", entity.getId())) {
                 update(entity);
+            } else {
+                create(entity);
             }
         } catch (NonUniqueObjectException e) {
             getSession().merge(entity);
@@ -196,10 +212,10 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
      */
     @Override
     public List<E> findPaginated(final HibernatePaginatedRequest request) {
-        // TODO: This should be converted to use QueryBuilder...
-        CriteriaBuilder  criteriaBuilder = _entityManager.getCriteriaBuilder();
+        // CACHING: This should be converted to use QueryBuilder...
+        CriteriaBuilder  criteriaBuilder = getSession().getCriteriaBuilder();
         CriteriaQuery<E> criteriaQuery   = criteriaBuilder.createQuery(getParameterizedType());
-        Root<E>          root            = criteriaQuery.from(_entityType);
+        Root<E>          root            = criteriaQuery.from(getEntityType());
 
         criteriaQuery.select(root);
 
@@ -250,7 +266,7 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
      */
     @Override
     public long countAll() {
-        return newQueryBuilder().count();
+        return countByProperties(Collections.emptyMap());
     }
 
     /**
@@ -258,9 +274,33 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
      */
     @Override
     public long countAllEnabled() {
-        QueryBuilder<E> builder = newQueryBuilder();
-        builder.where(builder.eq(ENABLED_PROPERTY, true));
-        return builder.count();
+        return countByProperty(ENABLED_PROPERTY, true);
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public long countByProperty(String property, Object value) {
+        return countByProperties(parameters(property, value));
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public long countByProperties(Map<String, Object> properties) {
+        CriteriaBuilder     builder       = getSession().getCriteriaBuilder();
+        CriteriaQuery<Long> criteriaQuery = builder.createQuery(Long.class);
+        Root<E>             root          = criteriaQuery.from(getEntityType());
+        criteriaQuery.select(builder.count(root));
+        if (!properties.isEmpty()) {
+            criteriaQuery.where(builder.and(properties.entrySet()
+                                                      .stream()
+                                                      .map(entry -> builder.equal(root.get(entry.getKey()), entry.getValue()))
+                                                      .toArray(Predicate[]::new)));
+        }
+        return getSession().createQuery(criteriaQuery).getSingleResult();
     }
 
     /**
@@ -600,7 +640,7 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
      */
     @Nonnull
     protected QueryBuilder<E> newQueryBuilder() {
-        return new QueryBuilder<>(getEntityManager(), getParameterizedType());
+        return new QueryBuilder<>(getSession(), getParameterizedType());
     }
 
     /**
@@ -615,6 +655,18 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
             log.error("Trying to get session for parameterized type: {}", getParameterizedType(), exception);
             throw exception;
         }
+    }
+
+    /**
+     * Returns the type of the configured entity class.
+     *
+     * @return The type of the configured entity class.
+     */
+    protected EntityType<E> getEntityType() {
+        return ObjectUtils.getIfNull(_entityType, () -> {
+            _entityType = getSession().getMetamodel().entity(getParameterizedType());
+            return _entityType;
+        });
     }
 
     /**

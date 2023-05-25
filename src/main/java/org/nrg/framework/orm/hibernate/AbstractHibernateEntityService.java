@@ -133,12 +133,26 @@ public abstract class AbstractHibernateEntityService<E extends BaseHibernateEnti
     /**
      * {@inheritDoc}
      */
-    // TODO: Figure out how to replace the cache entry!
     @Override
     @Transactional
     public void update(E entity) {
         log.debug("Updating entity for ID: {}", entity.getId());
         getDao().update(entity);
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    @Transactional
+    public void saveOrUpdate(E entity) {
+        final long id = entity.getId();
+        if (id == 0) {
+            log.debug("Saving new entity instance");
+        } else {
+            log.debug("Updating entity for ID: {}", id);
+        }
+        getDao().saveOrUpdate(entity);
     }
 
     /**
@@ -222,6 +236,24 @@ public abstract class AbstractHibernateEntityService<E extends BaseHibernateEnti
     @Transactional
     public long getCount() {
         return getDao().countAllEnabled();
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    @Transactional
+    public long getCount(String property, Object value) {
+        return getDao().countByProperty(property, value);
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    @Transactional
+    public long getCount(Map<String, Object> properties) {
+        return getDao().countByProperties(properties);
     }
 
     /**
@@ -424,7 +456,6 @@ public abstract class AbstractHibernateEntityService<E extends BaseHibernateEnti
     }
 
     @Autowired
-    @SuppressWarnings("SpringJavaInjectionPointsAutowiringInspection")
     public void setDao(@Nonnull final DAO dao) throws BeansException {
         _dao = dao;
     }

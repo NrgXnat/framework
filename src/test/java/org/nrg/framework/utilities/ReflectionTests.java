@@ -11,17 +11,27 @@ package org.nrg.framework.utilities;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.util.Arrays.array;
+import static org.nrg.framework.utilities.Reflection.getParameterizedTypesForClass;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
+import java.lang.reflect.ParameterizedType;
+import java.lang.reflect.Type;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
 import org.junit.jupiter.api.Test;
 import org.nrg.framework.exceptions.NrgServiceError;
 import org.nrg.framework.exceptions.NrgServiceException;
 import org.nrg.framework.utilities.beans.SuperClass1;
 import org.nrg.framework.utilities.beans.SuperClass3;
+import org.nrg.framework.utilities.classes.DoubleTwoParameterizedTypesImpl;
+import org.nrg.framework.utilities.classes.ImplementedExtractor;
+import org.nrg.framework.utilities.classes.TwoParameterizedTypesImpl;
 
 public class ReflectionTests {
     @SuppressWarnings("unchecked")
@@ -80,7 +90,7 @@ public class ReflectionTests {
         assertThat(serviceErrorStringThrowableObjectConstructor).isNotNull().isEqualTo(serviceErrorStringThrowableConstructor);
 
         // Don't constructors by parameter type or parameter (no constructor of type)
-        final Constructor<NrgServiceException> noConstructorByType = Reflection.getConstructorForParameters(NrgServiceException.class, List.class);
+        final Constructor<NrgServiceException> noConstructorByType   = Reflection.getConstructorForParameters(NrgServiceException.class, List.class);
         final Constructor<NrgServiceException> noConstructorByObject = Reflection.getConstructorForParameters(NrgServiceException.class, Collections.singletonList("X"));
         assertThat(noConstructorByType).isNull();
         assertThat(noConstructorByObject).isNull();
@@ -165,6 +175,25 @@ public class ReflectionTests {
         assertThat(hierarchyDToB).isNotNull().size().isEqualTo(3).returnToIterable().containsExactlyElementsOf(HIERARCHY_D_TO_B);
         assertThat(hierarchyBToObject).isNotNull().size().isEqualTo(3).returnToIterable().containsExactlyElementsOf(HIERARCHY_B_TO_OBJECT);
         assertThat(notARealHierarchy).isNotNull().isEmpty();
+    }
+
+    @Test
+    public void testMultipleParameterizedTypes() {
+        final Map<ParameterizedType, List<Type>> simple = getParameterizedTypesForClass(TwoParameterizedTypesImpl.class);
+        assertThat(simple).isNotNull().isNotEmpty().hasSize(1);
+
+        final Map<ParameterizedType, List<Type>> complex = getParameterizedTypesForClass(DoubleTwoParameterizedTypesImpl.class);
+        assertThat(complex).isNotNull().isNotEmpty().hasSize(2);
+
+        final ImplementedExtractor extractor = new ImplementedExtractor();
+
+        final Map<ParameterizedType, List<Type>> more = getParameterizedTypesForClass(extractor.getClass());
+        assertThat(more).isNotNull().isNotEmpty().hasSize(3);
+
+        final Class<?> keyType   = extractor.getKeyType();
+        final Class<?> valueType = extractor.getValueType();
+        assertThat(keyType).isEqualTo(String.class);
+        assertThat(valueType).isEqualTo(Map.class);
     }
 
     @SuppressWarnings("unused")

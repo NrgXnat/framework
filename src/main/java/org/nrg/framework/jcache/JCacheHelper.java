@@ -29,6 +29,7 @@ import javax.cache.spi.CachingProvider;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.List;
+import java.util.Map;
 import java.util.Properties;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
@@ -102,6 +103,46 @@ public class JCacheHelper {
             throw new CacheException("The cache named " + cacheName + " already exists, but the key and value types aren't compatible: you requested Cache<" + keyType.getName() + ", " + valueType.getName() + ">, but the existing instance is Cache<" + configuration.getKeyType() + ", " + configuration.getValueType() + ">");
         }
         return createCache(cacheName, keyType, valueType);
+    }
+
+    public <K, V> Cache<K, List<V>> getCacheOfLists(final String cacheName, final Class<K> keyType, final Class<V> valueType) {
+        // CACHING: This is all very suboptimal.
+        try {
+            Cache<K, ?> existing = getJCacheCacheManager().getCache(cacheName, keyType, Object.class);
+            if (existing != null) {
+                log.info("Got request for cache named {} with key type {} and a list of value type {}: that cache already exists so returning that", cacheName, keyType, valueType);
+                //noinspection unchecked
+                return (Cache<K, List<V>>) existing;
+            }
+        } catch (ClassCastException e) {
+            //noinspection unchecked
+            CompleteConfiguration<?, ?> configuration = getJCacheCacheManager().getCache(cacheName).getConfiguration(CompleteConfiguration.class);
+            throw new CacheException("The cache named " + cacheName + " already exists, but the key and value types aren't compatible: you requested Cache<" + keyType.getName() + ", List<" + valueType.getName() + ">>, but the existing instance is Cache<" + configuration.getKeyType() + ", " + configuration.getValueType() + ">");
+        }
+        createCache(cacheName, keyType, List.class);
+        Cache<K, ?> existing = getJCacheCacheManager().getCache(cacheName, keyType, Object.class);
+        //noinspection unchecked
+        return (Cache<K, List<V>>) existing;
+    }
+
+    public  <K, V, T> Cache<K, Map<V, T>> getCacheOfMaps(final String cacheName, final Class<K> keyType, final Class<V> mapKeyType, final Class<T> mapValueType) {
+        // CACHING: This is all very suboptimal.
+        try {
+            Cache<K, ?> existing = getJCacheCacheManager().getCache(cacheName, keyType, Object.class);
+            if (existing != null) {
+                log.info("Got request for cache named {} with key type {} and a map with key type {} and value type {}: that cache already exists so returning that", cacheName, keyType, mapKeyType, mapValueType);
+                //noinspection unchecked
+                return (Cache<K, Map<V, T>>) existing;
+            }
+        } catch (ClassCastException e) {
+            //noinspection unchecked
+            CompleteConfiguration<?, ?> configuration = getJCacheCacheManager().getCache(cacheName).getConfiguration(CompleteConfiguration.class);
+            throw new CacheException("The cache named " + cacheName + " already exists, but the key and value types aren't compatible: you requested Cache<" + keyType.getName() + ", Map<" + mapKeyType.getName() + ", " + mapValueType.getName() + ">>, but the existing instance is Cache<" + configuration.getKeyType() + ", " + configuration.getValueType() + ">");
+        }
+        createCache(cacheName, keyType, Map.class);
+        Cache<K, ?> existing = getJCacheCacheManager().getCache(cacheName, keyType, Object.class);
+        //noinspection unchecked
+        return (Cache<K, Map<V, T>>) existing;
     }
 
     public org.springframework.cache.Cache getSpringCache(final String cacheName) {

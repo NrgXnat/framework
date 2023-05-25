@@ -92,6 +92,18 @@ public class AggregatedAnnotationSessionFactoryBean extends LocalSessionFactoryB
         }
     }
 
+    @SuppressWarnings("unused")
+    public void overridePackagesToScan(final String[] packagesToScan) {
+        _packagesToScan.clear();
+        setPackagesToScan(packagesToScan);
+    }
+
+    @SuppressWarnings("unused")
+    public void overrideEntityPackageLists(final List<HibernateEntityPackageList> packageLists) {
+        _packagesToScan.clear();
+        setEntityPackageLists(packageLists);
+    }
+
     /**
      * Sets an instance of the {@link XnatPluginBeanManager} to allow retrieving any entity packages specified in the
      * {@link XnatPlugin} annotations.
@@ -135,6 +147,6 @@ public class AggregatedAnnotationSessionFactoryBean extends LocalSessionFactoryB
         return packages;
     }
 
-    private final Set<String> _packagesToScan = new HashSet<>();
-    private XnatPluginBeanManager _pluginBeanManager;
+    private final Set<String>           _packagesToScan = new HashSet<>();
+    private       XnatPluginBeanManager _pluginBeanManager;
 }
