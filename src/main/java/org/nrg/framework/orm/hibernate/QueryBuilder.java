@@ -87,8 +87,8 @@ public class QueryBuilder<E extends BaseHibernateEntity> {
 
     public Order getOrder(PaginatedRequest.SortDir sortDir, String sortColumn) {
         return sortDir == PaginatedRequest.SortDir.ASC
-               ? getBuilder().asc(getBuilder().literal(sortColumn))
-               : getBuilder().desc(getBuilder().literal(sortColumn));
+               ? getBuilder().asc(getRoot().get(sortColumn))
+               : getBuilder().desc(getRoot().get(sortColumn));
     }
 
     /**
