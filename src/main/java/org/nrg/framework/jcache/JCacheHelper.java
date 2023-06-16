@@ -125,7 +125,7 @@ public class JCacheHelper {
         return (Cache<K, List<V>>) existing;
     }
 
-    public  <K, V, T> Cache<K, Map<V, T>> getCacheOfMaps(final String cacheName, final Class<K> keyType, final Class<V> mapKeyType, final Class<T> mapValueType) {
+    public <K, V, T> Cache<K, Map<V, T>> getCacheOfMaps(final String cacheName, final Class<K> keyType, final Class<V> mapKeyType, final Class<T> mapValueType) {
         // CACHING: This is all very suboptimal.
         try {
             Cache<K, ?> existing = getJCacheCacheManager().getCache(cacheName, keyType, Object.class);
@@ -172,7 +172,8 @@ public class JCacheHelper {
         jcacheConfig.setExpiryPolicyFactory(CreatedExpiryPolicy.factoryOf(Duration.TEN_MINUTES))
                     .setStatisticsEnabled(true)
                     .setManagementEnabled(true)
-                    .setTypes(keyType, valueType);
+                    .setTypes(keyType, valueType)
+                    .setStoreByValue(false); // CACHING: This fixes the XFTItem munging issue. Needs to be updated to toggle based on local vs distributed cache.
         return _redissonConfig == null ? jcacheConfig : RedissonConfiguration.fromConfig(_redissonConfig, jcacheConfig);
     }
 
