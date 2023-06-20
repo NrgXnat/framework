@@ -456,6 +456,7 @@ public abstract class AbstractHibernateEntityService<E extends BaseHibernateEnti
     }
 
     @Autowired
+    @SuppressWarnings("SpringJavaInjectionPointsAutowiringInspection")
     public void setDao(@Nonnull final DAO dao) throws BeansException {
         _dao = dao;
     }

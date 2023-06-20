@@ -114,7 +114,7 @@ public class SimpleEntityServiceTest {
 
     @Test
     public void testCachesExist() {
-        final List<String> jCacheCaches = StreamUtils.asStream(_helper.getJCacheCacheManager().getCacheNames().iterator()).collect(Collectors.toList());
+        final List<String> jCacheCaches = StreamUtils.asStream(_helper.getJavaXCacheManager().getCacheNames().iterator()).collect(Collectors.toList());
         assertThat(jCacheCaches).isNotNull().isNotEmpty().hasSize(2).containsExactlyInAnyOrder("simpleEntityById", "simpleEntityByName");
         _helper.getSpringCache("simpleEntityById").put(1L, SimpleEntity.builder().name("name").username("username").value(12L).description("description").price(3.25f).total(3).warpSpeed(4.23).build());
         final List<String> springCaches = StreamUtils.asStream(_helper.getSpringCacheManager().getCacheNames().iterator()).collect(Collectors.toList());
