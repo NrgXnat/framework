@@ -109,7 +109,7 @@ public class JCacheHelper {
     public <K, V> Cache<K, List<V>> getCacheOfLists(final String cacheName, final Class<K> keyType, final Class<V> valueType) {
         // CACHING: This is all very suboptimal.
         try {
-            Cache<K, ?> existing = getJavaXCacheManager().getCache(cacheName, keyType, Object.class);
+            Cache<K, ?> existing = getJavaXCacheManager().getCache(cacheName, keyType, List.class);
             if (existing != null) {
                 log.info("Got request for cache named {} with key type {} and a list of value type {}: that cache already exists so returning that", cacheName, keyType, valueType);
                 //noinspection unchecked
@@ -120,17 +120,16 @@ public class JCacheHelper {
             CompleteConfiguration<?, ?> configuration = getJavaXCacheManager().getCache(cacheName).getConfiguration(CompleteConfiguration.class);
             throw new CacheException("The cache named " + cacheName + " already exists, but the key and value types aren't compatible: you requested Cache<" + keyType.getName() + ", List<" + valueType.getName() + ">>, but the existing instance is Cache<" + configuration.getKeyType() + ", " + configuration.getValueType() + ">");
         }
-        createCache(cacheName, keyType, List.class);
-        Cache<K, ?> existing = getJavaXCacheManager().getCache(cacheName, keyType, Object.class);
+        final Cache<K, ?> created = createCache(cacheName, keyType, List.class);
         //noinspection unchecked
-        return (Cache<K, List<V>>) existing;
+        return (Cache<K, List<V>>) created;
     }
 
     @SuppressWarnings("unused")
     public <K, V, T> Cache<K, Map<V, T>> getCacheOfMaps(final String cacheName, final Class<K> keyType, final Class<V> mapKeyType, final Class<T> mapValueType) {
         // CACHING: This is all very suboptimal.
         try {
-            Cache<K, ?> existing = getJavaXCacheManager().getCache(cacheName, keyType, Object.class);
+            Cache<K, ?> existing = getJavaXCacheManager().getCache(cacheName, keyType, Map.class);
             if (existing != null) {
                 log.info("Got request for cache named {} with key type {} and a map with key type {} and value type {}: that cache already exists so returning that", cacheName, keyType, mapKeyType, mapValueType);
                 //noinspection unchecked
@@ -141,10 +140,9 @@ public class JCacheHelper {
             CompleteConfiguration<?, ?> configuration = getJavaXCacheManager().getCache(cacheName).getConfiguration(CompleteConfiguration.class);
             throw new CacheException("The cache named " + cacheName + " already exists, but the key and value types aren't compatible: you requested Cache<" + keyType.getName() + ", Map<" + mapKeyType.getName() + ", " + mapValueType.getName() + ">>, but the existing instance is Cache<" + configuration.getKeyType() + ", " + configuration.getValueType() + ">");
         }
-        createCache(cacheName, keyType, Map.class);
-        Cache<K, ?> existing = getJavaXCacheManager().getCache(cacheName, keyType, Object.class);
+        final Cache<K, ?> created = createCache(cacheName, keyType, Map.class);
         //noinspection unchecked
-        return (Cache<K, Map<V, T>>) existing;
+        return (Cache<K, Map<V, T>>) created;
     }
 
     public org.springframework.cache.Cache getSpringCache(final String cacheName) {
