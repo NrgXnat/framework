@@ -9,61 +9,65 @@
 
 package org.nrg.framework.orm.datasource;
 
-import org.junit.Ignore;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.Disabled;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.nrg.framework.orm.DatabaseHelper;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.SimpleDriverDataSource;
 import org.springframework.test.context.ContextConfiguration;
-import org.springframework.test.context.junit4.SpringJUnit4ClassRunner;
+import org.springframework.test.context.junit.jupiter.SpringExtension;
 
-import javax.inject.Inject;
 import javax.sql.DataSource;
 import java.sql.Driver;
 import java.sql.SQLException;
 
-import static org.junit.Assert.*;
+import static org.assertj.core.api.AssertionsForClassTypes.assertThat;
 
-@RunWith(SpringJUnit4ClassRunner.class)
+@ExtendWith(SpringExtension.class)
 @ContextConfiguration(classes = DataSourceConfig.class)
 public class DataSourceConfigTest {
+    private final DataSource _dataSource;
+
+    @Autowired
+    public DataSourceConfigTest(final DataSource dataSource) {
+        _dataSource = dataSource;
+    }
+
     @Test
     public void verifyDataSource() {
-        assertNotNull(_dataSource);
+        assertThat(_dataSource).isNotNull();
+
         final Driver driver = ((SimpleDriverDataSource) _dataSource).getDriver();
-        assertNotNull(driver);
-        assertEquals(org.postgresql.Driver.class, driver.getClass());
+        assertThat(driver).isNotNull().isOfAnyClassIn(org.postgresql.Driver.class);
     }
 
-    @Ignore // Remove @Ignore to run this test. Runs against active local PostgreSQL server.
     @Test
-    public void testBasicDatabaseHelper() throws SQLException {
+    @Disabled("Remove @Disabled to run this test. Runs against active local PostgreSQL server")
+    public void testBasicDatabaseHelper() {
         // This is a pointless test at this point. These should all be modified to work for both H2 and PostgreSQL.
-        final DatabaseHelper helper   = new DatabaseHelper(_dataSource);
-        assertNotNull(helper);
+        final DatabaseHelper helper = new DatabaseHelper(_dataSource);
+        assertThat(helper).isNotNull();
     }
 
-    @Ignore // Remove @Ignore to run this test. Runs against active local PostgreSQL server.
     @Test
+    @Disabled("Remove @Disabled to run this test. Runs against active local PostgreSQL server")
     public void testDatabaseHelper() throws SQLException {
         final JdbcTemplate   template = new JdbcTemplate(_dataSource);
         final DatabaseHelper helper   = new DatabaseHelper(template);
 
         template.execute("CREATE TABLE test (id int, last_name varchar(100), first_name varchar(100), address varchar(100), city varchar(100))");
 
-        assertTrue(helper.tableExists("test"));
+        assertThat(helper.tableExists("test")).isTrue();
+
         final String datatype = helper.columnExists("test", "last_name");
-        assertNotNull(datatype);
-        assertEquals("varchar(100)", datatype);
+        assertThat(datatype).isNotNull().isNotEmpty().isEqualTo("varchar(100)");
+
         helper.setColumnDatatype("test", "last_name", "varchar(255)");
         final String altered = helper.columnExists("test", "last_name");
-        assertNotNull(altered);
-        assertEquals("varchar(255)", altered);
+        assertThat(altered).isNotNull().isNotEmpty().isEqualTo("varchar(255)");
 
         template.execute("DROP TABLE test");
     }
-
-    @Inject
-    private DataSource _dataSource;
 }

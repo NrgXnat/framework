@@ -9,13 +9,10 @@
 
 package org.nrg.framework.orm.auditable;
 
-import org.hibernate.annotations.Cache;
-import org.hibernate.annotations.CacheConcurrencyStrategy;
 import org.nrg.framework.orm.hibernate.AbstractHibernateEntity;
 import org.nrg.framework.orm.hibernate.annotations.Auditable;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
+import javax.persistence.Cacheable;
 import javax.persistence.Entity;
 import javax.persistence.Table;
 import javax.persistence.UniqueConstraint;
@@ -26,10 +23,11 @@ import java.util.Date;
  *
  * @author Rick Herrick
  */
+@SuppressWarnings("deprecation")
 @Auditable
 @Entity
 @Table(uniqueConstraints = @UniqueConstraint(columnNames = {"field1", "field2", "field3", "disabled"}))
-@Cache(usage = CacheConcurrencyStrategy.READ_WRITE, region = "nrg")
+@Cacheable
 public class AuditableEntity extends AbstractHibernateEntity {
 
     public AuditableEntity() {

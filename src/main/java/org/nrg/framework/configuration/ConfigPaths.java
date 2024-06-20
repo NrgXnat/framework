@@ -9,33 +9,26 @@
 
 package org.nrg.framework.configuration;
 
-import com.google.common.base.Function;
-import com.google.common.base.Joiner;
-import com.google.common.collect.Iterables;
-import com.google.common.collect.Lists;
-import com.google.common.collect.Maps;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.tools.ant.DirectoryScanner;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import javax.annotation.Nonnull;
 import java.io.File;
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
+import java.util.stream.Collectors;
 
 /**
  * Maintains a list of paths for configuration folders and provides utility methods for locating resources within those
  * folders.
  */
+@Slf4j
 public class ConfigPaths extends ArrayList<Path> {
     /**
      * Creates a default instance of the class. This contains no paths to start.
      */
     public ConfigPaths() {
-        _log.debug("Creating default instance of the ConfigPaths class.");
+        log.debug("Creating default instance of the ConfigPaths class.");
     }
 
     /**
@@ -43,9 +36,12 @@ public class ConfigPaths extends ArrayList<Path> {
      *
      * @param paths The paths with which to populate the new instance
      */
+    @SuppressWarnings("unused")
     public ConfigPaths(final Collection<Path> paths) {
         super(paths);
-        _log.debug("Creating instance of the ConfigPaths class with {} paths provided: ", paths.size(), Joiner.on(", ").join(paths));
+        if (log.isDebugEnabled()) {
+            log.debug("Creating instance of the ConfigPaths class with {} paths provided: {}", paths.size(), paths.stream().map(Objects::toString).collect(Collectors.joining(", ")));
+        }
     }
 
     /**
@@ -58,6 +54,7 @@ public class ConfigPaths extends ArrayList<Path> {
      *
      * @return The first instance found of one of the subpaths on one of the configuration paths.
      */
+    @SuppressWarnings("unused")
     public File findFile(final String... subpaths) {
         for (final String subpath : subpaths) {
             for (final Path path : this) {
@@ -87,17 +84,17 @@ public class ConfigPaths extends ArrayList<Path> {
     @Nonnull
     public List<File> findFiles(final String... subpaths) {
         if (subpaths.length == 0) {
-            _log.debug("No subpaths specified, returning empty results");
+            log.debug("No subpaths specified, returning empty results");
             return new ArrayList<>();
         }
-        if (_log.isDebugEnabled()) {
-            _log.debug("Preparing to search {} configuration paths for the following subpaths: {}", size(), Joiner.on(",").join(subpaths));
+        if (log.isDebugEnabled()) {
+            log.debug("Preparing to search {} configuration paths for the following subpaths: {}", size(), String.join(", ", subpaths));
         }
-        final Map<String, Path> located = Maps.newHashMap();
+        final Map<String, Path> located = new HashMap<>();
         final DirectoryScanner  scanner = new DirectoryScanner();
         for (final Path path : this) {
             final String root = path.toString();
-            _log.debug("Scanning path {} for patterns", root);
+            log.debug("Scanning path {} for patterns", root);
 
             scanner.setBasedir(root);
             scanner.setIncludes(subpaths);
@@ -105,25 +102,16 @@ public class ConfigPaths extends ArrayList<Path> {
 
             for (final String file : scanner.getIncludedFiles()) {
                 if (!located.containsKey(file)) {
-                    _log.debug("Found file {} matching pattern under path {}", file, root);
+                    log.debug("Found file {} matching pattern under path {}", file, root);
                     located.put(file, path);
                 } else {
-                    _log.debug("Found file {} matching pattern under path {}, but this file was already found on the path {}", file, root, located.get(file).toString());
+                    log.debug("Found file {} matching pattern under path {}, but this file was already found on the path {}", file, root, located.get(file));
                 }
             }
         }
 
-        return Lists.newArrayList(
-                Iterables.transform(
-                        located.entrySet(), new Function<Map.Entry<String, Path>, File>() {
-                            @Override
-                            public File apply(final Map.Entry<String, Path> input) {
-                                final String file = input.getKey();
-                                final Path   path = input.getValue();
-                                return path.resolve(file).toFile();
-                            }
-                        }));
+        return located.entrySet().stream()
+                      .map(entry -> entry.getValue().resolve(entry.getKey()).toFile())
+                      .collect(Collectors.toList());
     }
-
-    private static final Logger _log = LoggerFactory.getLogger(ConfigPaths.class);
 }

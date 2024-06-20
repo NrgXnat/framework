@@ -9,32 +9,39 @@
 
 package org.nrg.framework.concurrency;
 
-import com.google.common.collect.Lists;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
+import org.nrg.framework.utilities.StreamUtils;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * An override of the standard thread pool executor class to allow for capturing messaging from exceptions that occur
- * inside of the thread pool.
+ * inside the thread pool.
  */
+@SuppressWarnings("unused")
+@Slf4j
 public class LoggingThreadPoolExecutor extends ThreadPoolExecutor {
+    private static final RejectedExecutionHandler DEFAULT_HANDLER      = new AbortPolicy();
+    private static final AtomicBoolean            USE_LOGGING_EXECUTOR = new AtomicBoolean(false);
+
+    private final List<ExceptionHandler> _handlers = new ArrayList<>();
+
     public LoggingThreadPoolExecutor() {
-        this(0, Integer.MAX_VALUE, 60L, TimeUnit.SECONDS, new SynchronousQueue<Runnable>());
+        this(0, Integer.MAX_VALUE, 60L, TimeUnit.SECONDS, new SynchronousQueue<>());
     }
 
     public LoggingThreadPoolExecutor(final int corePoolSize, final int maximumPoolSize, final long keepAliveTime, final TimeUnit unit, final BlockingQueue<Runnable> workQueue) {
         this(corePoolSize, maximumPoolSize, keepAliveTime, unit, workQueue, Executors.defaultThreadFactory(), DEFAULT_HANDLER);
     }
 
-    @SuppressWarnings("unused")
     public LoggingThreadPoolExecutor(final int corePoolSize, final int maximumPoolSize, final long keepAliveTime, final TimeUnit unit, final BlockingQueue<Runnable> workQueue, final ThreadFactory threadFactory) {
         this(corePoolSize, maximumPoolSize, keepAliveTime, unit, workQueue, threadFactory, DEFAULT_HANDLER);
     }
 
-    @SuppressWarnings("unused")
     public LoggingThreadPoolExecutor(final int corePoolSize, final int maximumPoolSize, final long keepAliveTime, final TimeUnit unit, final BlockingQueue<Runnable> workQueue, final RejectedExecutionHandler handler) {
         this(corePoolSize, maximumPoolSize, keepAliveTime, unit, workQueue, Executors.defaultThreadFactory(), handler);
     }
@@ -44,7 +51,7 @@ public class LoggingThreadPoolExecutor extends ThreadPoolExecutor {
     }
 
     public static void setUseLoggingExecutor(final boolean useLoggingExecutor) {
-        _useLoggingExecutor = useLoggingExecutor;
+        USE_LOGGING_EXECUTOR.set(useLoggingExecutor);
     }
 
     public static ExecutorService newCachedThreadPool() {
@@ -52,11 +59,11 @@ public class LoggingThreadPoolExecutor extends ThreadPoolExecutor {
     }
 
     public static ExecutorService newCachedThreadPool(final ExceptionHandler first, final ExceptionHandler... others) {
-        return newCachedThreadPool(Lists.asList(first, others));
+        return newCachedThreadPool(StreamUtils.asList(first, others));
     }
 
     public static ExecutorService newCachedThreadPool(final List<? extends ExceptionHandler> handlers) {
-        if (_useLoggingExecutor) {
+        if (USE_LOGGING_EXECUTOR.get()) {
             final LoggingThreadPoolExecutor executor = new LoggingThreadPoolExecutor();
             if (handlers != null) {
                 executor.setExceptionHandlers(handlers);
@@ -71,12 +78,12 @@ public class LoggingThreadPoolExecutor extends ThreadPoolExecutor {
     }
 
     public static ExecutorService newFixedThreadPool(int nThreads, final ExceptionHandler first, final ExceptionHandler... others) {
-        return newFixedThreadPool(nThreads, Lists.asList(first, others));
+        return newFixedThreadPool(nThreads, StreamUtils.asList(first, others));
     }
 
     public static ExecutorService newFixedThreadPool(int nThreads, final List<? extends ExceptionHandler> handlers) {
-        if (_useLoggingExecutor) {
-            final LoggingThreadPoolExecutor executor = new LoggingThreadPoolExecutor(nThreads, nThreads, 0L, TimeUnit.MILLISECONDS, new LinkedBlockingQueue<Runnable>());
+        if (USE_LOGGING_EXECUTOR.get()) {
+            final LoggingThreadPoolExecutor executor = new LoggingThreadPoolExecutor(nThreads, nThreads, 0L, TimeUnit.MILLISECONDS, new LinkedBlockingQueue<>());
             if (handlers != null) {
                 executor.setExceptionHandlers(handlers);
             }
@@ -90,12 +97,12 @@ public class LoggingThreadPoolExecutor extends ThreadPoolExecutor {
     }
 
     public static ExecutorService newSingleThreadExecutor(final ExceptionHandler first, final ExceptionHandler... others) {
-        return newSingleThreadExecutor(Lists.asList(first, others));
+        return newSingleThreadExecutor(StreamUtils.asList(first, others));
     }
 
     public static ExecutorService newSingleThreadExecutor(final List<? extends ExceptionHandler> handlers) {
-        if (_useLoggingExecutor) {
-            final LoggingThreadPoolExecutor executor = new LoggingThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS, new LinkedBlockingQueue<Runnable>());
+        if (USE_LOGGING_EXECUTOR.get()) {
+            final LoggingThreadPoolExecutor executor = new LoggingThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS, new LinkedBlockingQueue<>());
             if (handlers != null) {
                 executor.setExceptionHandlers(handlers);
             }
@@ -125,50 +132,44 @@ public class LoggingThreadPoolExecutor extends ThreadPoolExecutor {
                 if (runnable instanceof Future<?>) {
                     final Object result = ((Future<?>) runnable).get();
                     if (result == null) {
-                        _log.debug("I seemed to get a normal result from a runnable object of type {}, but that result was null.", runnableClassName);
+                        log.debug("I seemed to get a normal result from a runnable object of type {}, but that result was null.", runnableClassName);
                     } else {
-                        _log.debug("I got a normal result from a runnable object of type {}: {}", runnableClassName, result.toString());
+                        log.debug("I got a normal result from a runnable object of type {}: {}", runnableClassName, result);
                     }
                 } else {
-                    _log.debug("A runnable of type {} completed normally.", runnableClassName);
+                    log.debug("A runnable of type {} completed normally.", runnableClassName);
                 }
             } catch (final CancellationException e) {
                 if (!handled(e.getCause())) {
-                    _log.warn("A runnable task of type " + runnableClassName + " was cancelled", e);
+                    log.warn("A runnable task of type {} was cancelled", runnableClassName, e);
                 }
             } catch (final ExecutionException e) {
                 if (!handled(e.getCause())) {
-                    _log.warn("A runnable task of type " + runnableClassName + " had some kind of exception", e);
+                    log.warn("A runnable task of type {} had some kind of exception", runnableClassName, e);
                 }
             } catch (final InterruptedException e) {
                 if (!handled(e.getCause())) {
-                    _log.warn("A runnable task of type " + runnableClassName + " was interrupted.", e);
+                    log.warn("A runnable task of type {} was interrupted.", runnableClassName, e);
                 }
                 Thread.currentThread().interrupt();
             }
         } else {
             if (!handled(throwable) && !handled(throwable.getCause())) {
-                _log.warn("A runnable task of type " + runnableClassName + " threw an exception of type: " + throwable.getClass().getName(), throwable);
+                log.warn("A runnable task of type {} threw an exception of type: {}", runnableClassName, throwable.getClass().getName(), throwable);
             }
         }
     }
 
+    @SuppressWarnings("BooleanMethodIsAlwaysInverted")
     private boolean handled(final Throwable throwable) {
         if (throwable == null || _handlers == null) {
             return false;
         }
-        for (final ExceptionHandler handler : _handlers) {
-            if (handler.handles(throwable)) {
-                handler.handle(throwable, _log);
-                return true;
-            }
+        Optional<ExceptionHandler> optional = _handlers.stream().filter(handler -> handler.handles(throwable)).findFirst();
+        if (!optional.isPresent()) {
+            return false;
         }
-        return false;
+        optional.get().handle(throwable, log);
+        return true;
     }
-
-    private static final Logger                   _log            = LoggerFactory.getLogger(LoggingThreadPoolExecutor.class);
-    private static final RejectedExecutionHandler DEFAULT_HANDLER = new AbortPolicy();
-    private static boolean _useLoggingExecutor = false;
-
-    private final List<ExceptionHandler> _handlers = Lists.newArrayList();
 }

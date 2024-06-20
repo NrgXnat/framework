@@ -1,11 +1,5 @@
 package org.nrg.framework.services;
 
-import com.google.common.base.Function;
-import com.google.common.base.Predicate;
-import com.google.common.base.Predicates;
-import com.google.common.collect.Iterables;
-import com.google.common.collect.Lists;
-import com.google.common.collect.Maps;
 import lombok.Getter;
 import lombok.experimental.Accessors;
 import lombok.extern.slf4j.Slf4j;
@@ -18,8 +12,8 @@ import org.xml.sax.Locator;
 import org.xml.sax.SAXParseException;
 import org.xml.sax.helpers.DefaultHandler;
 
-import javax.annotation.Nullable;
 import java.util.*;
+import java.util.stream.Collectors;
 
 @Getter
 @Accessors(prefix = "_")
@@ -83,7 +77,7 @@ public class TestValidationHandler extends DefaultHandler {
 
     public void characters(final char[] characters, final int start, final int length) {
         final List<Character> data     = Arrays.asList(ArrayUtils.toObject(ArrayUtils.subarray(characters, start, start + length)));
-        final List<String>    filtered = Lists.newArrayList(Iterables.filter(Lists.transform(data, CHARACTER_STRING_FUNCTION), Predicates.not(Predicates.containsPattern("^\\s*$"))));
+        final List<String>    filtered = data.stream().map(character -> ObjectUtils.defaultIfNull(character, Character.MIN_VALUE).toString()).filter(StringUtils::isNotBlank).collect(Collectors.toList());
         if (filtered.isEmpty()) {
             log.warn("Got {} characters, starting at offset {}. The resulting characters are only includes whitespace.", start, length);
         } else {
@@ -140,16 +134,11 @@ public class TestValidationHandler extends DefaultHandler {
      */
     public boolean isValid() {
         final String text = getText();
-        return getErrors().isEmpty() && !getExpectedEntities().containsValue(false) && Iterables.all(getInjectedText(), new Predicate<String>() {
-            @Override
-            public boolean apply(final String injectedText) {
-                return !text.contains(injectedText);
-            }
-        });
+        return getErrors().isEmpty() && !getExpectedEntities().containsValue(false) && getInjectedText().stream().noneMatch(text::contains);
     }
 
     public List<String> getUnskippedEntities() {
-        return new ArrayList<>(Maps.filterValues(getExpectedEntities(), Predicates.equalTo(false)).keySet());
+        return getExpectedEntities().entrySet().stream().filter(entry -> !entry.getValue()).map(Map.Entry::getKey).collect(Collectors.toList());
     }
 
     public String getText() {
@@ -165,15 +154,8 @@ public class TestValidationHandler extends DefaultHandler {
         for (int index = 0; index < length; index++) {
             values.add(attributes.getType(index) + ": " + attributes.getValue(index));
         }
-        return StringUtils.join(values, ", ");
+        return String.join(", ", values);
     }
-
-    private static final Function<Character, String> CHARACTER_STRING_FUNCTION = new Function<Character, String>() {
-        @Override
-        public String apply(@Nullable final Character character) {
-            return ObjectUtils.defaultIfNull(character, Character.MIN_VALUE).toString();
-        }
-    };
 
     private final List<SAXParseException> _errors           = new ArrayList<>();
     private final Map<String, Boolean>    _expectedEntities = new HashMap<>();

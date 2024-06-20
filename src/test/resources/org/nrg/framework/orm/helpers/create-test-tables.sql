@@ -35,6 +35,14 @@ ResultSet query(final Connection connection, final String groupId) throws SQLExc
 }
 $$;
 
+-- CREATE ALIAS get_data_active_count AS
+-- $$
+-- Long query(final Connection connection) throws SQLException {
+--     ResultSet results = connection.createStatement().executeQuery("SELECT count(*) AS active_count FROM test_data WHERE is_active = true");
+--     return results.next() ? results.getLong("active_count") : 0L;
+-- }
+-- $$;
+
 -- The alias above works with H2. The equivalent for PL/PGSQL would look like this:
 --
 -- CREATE OR REPLACE FUNCTION get_data(groupId VARCHAR(255))
@@ -52,8 +60,19 @@ $$;
 --                d.item_id,
 --                d.is_active
 --         FROM test_data d
---         WHERE
---             d.group_id = groupId;
+--         WHERE d.group_id = groupId;
+-- END
+-- $$
+--     LANGUAGE plpgsql;
+--
+-- CREATE OR REPLACE FUNCTION get_data_active_count()
+--     RETURNS INTEGER
+-- AS
+-- $$
+-- BEGIN
+--     RETURN (SELECT count(*)
+--             FROM test_data d
+--             WHERE d.is_active = true);
 -- END
 -- $$
 --     LANGUAGE plpgsql;

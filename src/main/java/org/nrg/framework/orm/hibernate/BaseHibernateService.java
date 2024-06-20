@@ -16,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Represents the basic functionality for a CRUD service in XNAT supporting {@link BaseHibernateEntity basic XNAT
@@ -24,6 +25,14 @@ import java.util.Map;
  * @param <E> An entity class that implements the {@link BaseHibernateEntity} interface.
  */
 public interface BaseHibernateService<E extends BaseHibernateEntity> extends NrgService {
+    /**
+     * Returns a new {@link QueryBuilder query builder} for the entity type.
+     *
+     * @return A new {@link QueryBuilder query builder} instance.
+     */
+    @SuppressWarnings("unused")
+    QueryBuilder<E> newQueryBuilder();
+
     /**
      * Gets a new entity object, using the entity constructor matching the submitted parameters. Note
      * that the new entity is not yet created and added to the system!
@@ -87,6 +96,13 @@ public interface BaseHibernateService<E extends BaseHibernateEntity> extends Nrg
     void update(E entity);
 
     /**
+     * Saves or updates the submitted entity as appropriate.
+     *
+     * @param entity The entity to save or update
+     */
+    void saveOrUpdate(E entity);
+
+    /**
      * Deletes the entity with the specified ID from the system.
      *
      * @param id The ID of the entity to be deleted.
@@ -103,13 +119,15 @@ public interface BaseHibernateService<E extends BaseHibernateEntity> extends Nrg
     /**
      * Gets all active enabled objects of the service's parameterized type.
      *
-     * @return A list of all of the active enabled objects of the service's parameterized type.
+     * @return A list of all the active enabled objects of the service's parameterized type.
      */
     List<E> getAll();
 
     /**
      * Get all objects of the service's parameterized type per parameters in paginatedRequest
+     *
      * @param paginatedRequest request including filter, sort, page, and size params
+     *
      * @return a list of all objects of the service's parameterized type per parameters in paginatedRequest
      */
     List<E> getPaginated(HibernatePaginatedRequest paginatedRequest);
@@ -117,21 +135,41 @@ public interface BaseHibernateService<E extends BaseHibernateEntity> extends Nrg
     /**
      * Gets all objects of the service's parameterized type, including those that are inactive or disabled.
      *
-     * @return A list of all of the objects of the service's parameterized type, including those that are inactive or disabled.
+     * @return A list of all the objects of the service's parameterized type, including those that are inactive or disabled.
      */
+    @SuppressWarnings("unused")
     List<E> getAllWithDisabled();
 
     /**
      * Gives a count of the total number of enabled objects of the service's parameterized type.
      *
-     * @return A count of all of the active enabled objects of the service's parameterized type.
+     * @return A count of all the active enabled objects of the service's parameterized type.
      */
+    @SuppressWarnings("unused")
     long getCount();
+
+    /**
+     * Gives a count of the number of objects of the service's parameterized type that have a property with the
+     * indicated value.
+     *
+     * @return A count of the objects of the service's parameterized type with the specified property value.
+     */
+    @SuppressWarnings("unused")
+    long getCount(String property, Object value);
+
+    /**
+     * Gives a count of the number of objects of the service's parameterized type that have properties with the
+     * corresponding values.
+     *
+     * @return A count of the objects of the service's parameterized type with the specified property values.
+     */
+    @SuppressWarnings("unused")
+    long getCount(Map<String, Object> properties);
 
     /**
      * Gives a count of the total number of enabled objects of the service's parameterized type, including those that are inactive or disabled.
      *
-     * @return A count of all of the objects of the service's parameterized type, including those that are inactive or disabled.
+     * @return A count of all the objects of the service's parameterized type, including those that are inactive or disabled.
      */
     @SuppressWarnings("unused")
     long getCountWithDisabled();
@@ -212,11 +250,23 @@ public interface BaseHibernateService<E extends BaseHibernateEntity> extends Nrg
     boolean exists(final Map<String, Object> parameters);
 
     /**
+     * Gets all distinct values for the specified property.
+     *
+     * @param columnName The name of the property
+     * @param columnType The type of the property
+     * @param <T>        The type of the property
+     *
+     * @return A set of distinct values for the specified property
+     */
+    <T> Set<T> distinct(final Class<T> columnType, final String columnName);
+
+    /**
      * Refreshes the submitted entity. If the entity's properties have been changed elsewhere, the submitted instance
      * is updated appropriately.
      *
      * @param entity The entity to be refreshed.
      */
+    @SuppressWarnings("unused")
     void refresh(E entity);
 
     /**
@@ -225,16 +275,8 @@ public interface BaseHibernateService<E extends BaseHibernateEntity> extends Nrg
      *
      * @param entities The entities to be refreshed.
      */
+    @SuppressWarnings("unused")
     void refresh(List<E> entities);
-
-    /**
-     * Refreshes the submitted list of entities. If any of the entities' properties have been changed elsewhere, the
-     * instances in the list are updated appropriately.
-     *
-     * @param entities The entities to be refreshed.
-     */
-    @SuppressWarnings({"unchecked", "varargs"})
-    void refresh(E... entities);
 
     /**
      * Refreshes the submitted entity. If the entity's properties have been changed elsewhere, the submitted instance
@@ -259,17 +301,9 @@ public interface BaseHibernateService<E extends BaseHibernateEntity> extends Nrg
     void refresh(boolean initialize, List<E> entities);
 
     /**
-     * Refreshes the submitted list of entities. If any of the entities' properties have been changed elsewhere, the
-     * instances in the list are updated appropriately. The initialize parameter indicates whether the entities should
-     * be initialized prior to being returned. Initialization populates any lazily initialized properties of the entity
-     * so that those properties can be referenced after the Hibernate session has gone out of scope.
-     *
-     * @param initialize Indicates whether the entity should be initialized prior to being returned.
-     * @param entities   The entities to be refreshed.
+     * Flushes the underlying session.
      */
-    @SuppressWarnings({"unchecked", "varargs"})
-    void refresh(boolean initialize, E... entities);
-
+    @SuppressWarnings("unused")
     void flush();
 
     /**
@@ -280,7 +314,7 @@ public interface BaseHibernateService<E extends BaseHibernateEntity> extends Nrg
      *
      * @return The available revision numbers for the specified entity.
      */
-    @Transactional
+    @SuppressWarnings("unused")
     List<Number> getRevisions(long id);
 
     /**
@@ -292,7 +326,7 @@ public interface BaseHibernateService<E extends BaseHibernateEntity> extends Nrg
      *
      * @return The requested revision of the specified entity.
      */
-    @Transactional
+    @SuppressWarnings("unused")
     E getRevision(final long id, final Number revision);
 
     /**

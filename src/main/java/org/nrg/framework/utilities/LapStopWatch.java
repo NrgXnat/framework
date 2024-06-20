@@ -1,10 +1,10 @@
 package org.nrg.framework.utilities;
 
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.time.StopWatch;
 import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.slf4j.event.Level;
 import org.slf4j.helpers.MessageFormatter;
 
@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
+@Slf4j
 public class LapStopWatch extends StopWatch {
     public static LapStopWatch createStarted() {
         final LapStopWatch stopWatch = new LapStopWatch();
@@ -365,7 +366,6 @@ public class LapStopWatch extends StopWatch {
 
     private static final NumberFormat FORMATTER                 = NumberFormat.getNumberInstance(Locale.getDefault());
     private static final String       EMBEDDED_LOG_MESSAGE      = "{} (lap time {} ms, overall {} ms)";
-    private static final Logger       log                       = LoggerFactory.getLogger(LapStopWatch.class);
     private static final long         NANO_2_MILLIS             = 1000000L;
     private static final String       HEADER_LAP                = "Lap";
     private static final int          HEADER_LAP_LENGTH         = HEADER_LAP.length();

@@ -3,29 +3,29 @@
  * XNAT http://www.xnat.org
  * Copyright (c) 2017, Washington University School of Medicine
  * All Rights Reserved
- *  
+ *
  * Released under the Simplified BSD.
  */
 
 package org.nrg.framework.utilities;
 
-import com.google.common.collect.Maps;
-import com.google.common.collect.Sets;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.configuration2.INIConfiguration;
 import org.apache.commons.configuration2.SubnodeConfiguration;
 import org.apache.commons.configuration2.ex.ConfigurationException;
 import org.nrg.framework.configuration.ConfigPaths;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.core.io.Resource;
 
 import javax.annotation.Nonnull;
 import java.io.*;
 import java.util.*;
+import java.util.stream.Collectors;
 
 /**
  * Provides utility functions for processing ini files.
  */
+@Slf4j
+@SuppressWarnings("unused")
 public class IniImporter {
     private IniImporter() {
         // Default constructor prevents creating instances.
@@ -136,11 +136,11 @@ public class IniImporter {
                             loadIni(store, reader, name, requested);
                         }
                     } catch (FileNotFoundException e) {
-                        _log.info("Resource {} not found. This is probably OK, sometimes Spring makes stuff up, so we'll just skip it.", resource.getFilename());
+                        log.info("Resource {} not found. This is probably OK, sometimes Spring makes stuff up, so we'll just skip it.", resource.getFilename());
                     }
                 }
             } catch (IOException | ConfigurationException e) {
-                _log.error("An error occurred trying to read the ini file " + iniFileSpec, e);
+                log.error("An error occurred trying to read the ini file {}", iniFileSpec, e);
             }
         }
     }
@@ -151,7 +151,7 @@ public class IniImporter {
         } else if (name.endsWith(".properties")) {
             loadProperties(store, reader, requested);
         } else {
-            _log.info("Found specified init file {}, but it doesn't end in '.ini' or '.properties', so I'm not sure what to do with it.", name);
+            log.info("Found specified init file {}, but it doesn't end in '.ini' or '.properties', so I'm not sure what to do with it.", name);
         }
     }
 
@@ -159,7 +159,7 @@ public class IniImporter {
         final INIConfiguration ini = new INIConfiguration();
         ini.read(reader);
 
-        final Set<String> sections = requested.length == 0 ? ini.getSections() : Sets.newHashSet(requested);
+        final Set<String> sections = requested.length == 0 ? ini.getSections() : Arrays.stream(requested).collect(Collectors.toSet());
         for (final String section : sections) {
             // So check whether it contains the tool ID...
             if (ini.getSections().contains(section)) {
@@ -174,20 +174,20 @@ public class IniImporter {
         }
     }
 
-    private static void loadProperties(final IniStore store, final Reader reader, final String... requested) throws ConfigurationException, IOException {
+    private static void loadProperties(final IniStore store, final Reader reader, final String... requested) throws IOException {
         final Properties properties = new Properties();
         properties.load(reader);
 
-        final Set<String> sections = Sets.newHashSet(requested);
+        final Set<String> sections = Arrays.stream(requested).collect(Collectors.toSet());
         for (final String propertyName : properties.stringPropertyNames()) {
             final String[] atoms = propertyName.split("\\.", 2);
             final String   section, key;
             if (atoms.length == 1) {
                 section = "";
-                key = atoms[0];
+                key     = atoms[0];
             } else {
                 section = atoms[0];
-                key = atoms[1];
+                key     = atoms[1];
             }
             if (requested.length == 0 || sections.contains(section)) {
                 store.storeIniValue(section, key, properties.getProperty(propertyName, ""));
@@ -203,7 +203,7 @@ public class IniImporter {
         @Override
         public void storeIniValue(final String section, final String key, final String value) {
             if (!_iniMap.containsKey(section)) {
-                final Map<String, String> sectionMap = Maps.newHashMap();
+                final Map<String, String> sectionMap = new HashMap<>();
                 _iniMap.put(section, sectionMap);
             }
             _iniMap.get(section).put(key, value);
@@ -213,7 +213,7 @@ public class IniImporter {
             return _iniMap;
         }
 
-        private final Map<String, Map<String, String>> _iniMap = Maps.newHashMap();
+        private final Map<String, Map<String, String>> _iniMap = new HashMap<>();
     }
 
     private static class PropertiesIniStore implements IniStore {
@@ -228,6 +228,4 @@ public class IniImporter {
 
         private final Properties _properties = new Properties();
     }
-
-    private static final Logger _log = LoggerFactory.getLogger(IniImporter.class);
 }

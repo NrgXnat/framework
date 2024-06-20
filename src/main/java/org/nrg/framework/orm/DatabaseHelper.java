@@ -19,11 +19,15 @@ import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.tuple.ImmutablePair;
 import org.apache.commons.lang3.tuple.Pair;
+import org.nrg.framework.exceptions.NrgServiceError;
+import org.nrg.framework.exceptions.NrgServiceRuntimeException;
 import org.nrg.framework.utilities.BasicXnatResourceLocator;
 import org.postgresql.util.PGInterval;
 import org.springframework.core.io.Resource;
 import org.springframework.jdbc.core.BeanPropertyRowMapper;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.SqlParameter;
+import org.springframework.jdbc.core.namedparam.BeanPropertySqlParameterSource;
 import org.springframework.jdbc.core.namedparam.EmptySqlParameterSource;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -42,6 +46,7 @@ import java.util.Date;
 import java.util.*;
 import java.util.concurrent.Callable;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 @Getter
 @Accessors(prefix = "_")
@@ -73,9 +78,9 @@ public class DatabaseHelper {
     }
 
     private DatabaseHelper(@Nonnull final DataSource dataSource, final JdbcTemplate template, final NamedParameterJdbcTemplate parameterized, final TransactionTemplate transactionTemplate) {
-        _jdbcTemplate = ObjectUtils.defaultIfNull(template, new JdbcTemplate(dataSource));
+        _jdbcTemplate          = ObjectUtils.defaultIfNull(template, new JdbcTemplate(dataSource));
         _parameterizedTemplate = ObjectUtils.defaultIfNull(parameterized, new NamedParameterJdbcTemplate(dataSource));
-        _transactionTemplate = transactionTemplate;
+        _transactionTemplate   = transactionTemplate;
     }
 
     public static long convertPGIntervalToSeconds(final String expression) {
@@ -102,7 +107,7 @@ public class DatabaseHelper {
      *
      * @param tables The tables for which to test.
      *
-     * @return Returns true if all of the specified tables exist, false otherwise.
+     * @return Returns true if all the specified tables exist, false otherwise.
      *
      * @throws SQLException If an error occurs while accessing the database.
      */
@@ -143,7 +148,7 @@ public class DatabaseHelper {
      * @param schema The schema to look in.
      * @param tables The table for which to test.
      *
-     * @return Returns true if all of the specified tables exist in the schema, false otherwise.
+     * @return Returns true if all the specified tables exist in the schema, false otherwise.
      *
      * @throws SQLException If an error occurs while accessing the database.
      */
@@ -156,7 +161,7 @@ public class DatabaseHelper {
      *
      * @param functions The functions for which to test.
      *
-     * @return Returns true if all of the specified functions exist, false otherwise.
+     * @return Returns true if all the specified functions exist, false otherwise.
      *
      * @throws SQLException If an error occurs while accessing the database.
      */
@@ -197,7 +202,7 @@ public class DatabaseHelper {
      * @param schema    The schema to look in.
      * @param functions The function for which to test.
      *
-     * @return Returns true if all of the specified functions exist in the schema, false otherwise.
+     * @return Returns true if all the specified functions exist in the schema, false otherwise.
      *
      * @throws SQLException If an error occurs while accessing the database.
      */
@@ -388,13 +393,8 @@ public class DatabaseHelper {
     }
 
     public <T> T callFunction(final String function, final SqlParameterSource parameters, final Class<? extends T> returnType) {
-        final SimpleJdbcCall      call    = new SimpleJdbcCall(getJdbcTemplate()).withFunctionName(function);
-        final Map<String, Object> payload = call.execute(parameters);
-        if (payload.containsKey("returnvalue")) {
-            //noinspection unchecked
-            return (T) payload.get("returnvalue");
-        }
-        return null;
+        return new SimpleJdbcCall(getJdbcTemplate()).withFunctionName(function)
+                                                    .executeFunction(returnType, parameters);
     }
 
     public List<Map<String, Object>> callFunction(final String function, final LinkedHashMap<String, Object> arguments) {
@@ -456,11 +456,12 @@ public class DatabaseHelper {
         executeScript(script);
     }
 
-    // TODO: Convert this to return the List<Pair<Integer,String>> rather than String. The catch is that the executeTransaction() method can be genericized without affecting the returned logMessage() values.
+    // TODO: Convert this to return the List<Pair<Integer,String>> rather than String. The catch is that the
+    //  executeTransaction() method can be genericized without affecting the returned logMessage() values.
     private static class CallableScript implements Callable<String> {
         CallableScript(final NamedParameterJdbcTemplate template, final String script, final Map<String, Object> parameters) {
-            _template = template;
-            _script = script;
+            _template   = template;
+            _script     = script;
             _parameters = parameters != null && !parameters.isEmpty() ? new MapSqlParameterSource(parameters) : EmptySqlParameterSource.INSTANCE;
         }
 
@@ -478,8 +479,8 @@ public class DatabaseHelper {
 
     private class SetColumnDataType implements Callable<String> {
         public SetColumnDataType(final String table, final String column, final String dataType) {
-            _table = table;
-            _column = column;
+            _table    = table;
+            _column   = column;
             _dataType = dataType;
         }
 
@@ -529,6 +530,21 @@ public class DatabaseHelper {
             columnNames.add(metadata.getColumnName(index));
         }
         return columnNames;
+    }
+
+    private static SqlParameter[] translateParameters(final SqlParameterSource parameters) {
+        if (parameters instanceof EmptySqlParameterSource) {
+            return new SqlParameter[0];
+        }
+        final Stream<String> stream;
+        if (parameters instanceof MapSqlParameterSource) {
+            stream = ((MapSqlParameterSource) parameters).getValues().keySet().stream();
+        } else if (parameters instanceof BeanPropertySqlParameterSource) {
+            stream = Arrays.stream(((BeanPropertySqlParameterSource) parameters).getReadablePropertyNames());
+        } else {
+            throw new NrgServiceRuntimeException(NrgServiceError.ConfigurationError, "The submitted SqlParameterSource object is of an unknown type: " + parameters.getClass().getName());
+        }
+        return stream.map(parameter -> new SqlParameter(parameter, parameters.getSqlType(parameter))).toArray(SqlParameter[]::new);
     }
 
     @SuppressWarnings("SameParameterValue")

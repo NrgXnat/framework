@@ -9,8 +9,6 @@
 
 package org.nrg.framework.logging;
 
-// TODO: Rewrite with log4j2. This requires creating an @Plugin-annotated class.
-
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;

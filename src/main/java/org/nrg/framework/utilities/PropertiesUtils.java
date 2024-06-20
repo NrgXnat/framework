@@ -1,12 +1,13 @@
 package org.nrg.framework.utilities;
 
-import com.google.common.base.Predicate;
 import org.apache.commons.lang3.StringUtils;
 
-import javax.annotation.Nullable;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Properties;
+import java.util.regex.Matcher;
+
+import static org.nrg.framework.utilities.Reflection.PATTERN_PROPERTY;
 
 public class PropertiesUtils {
     private PropertiesUtils() {
@@ -14,13 +15,13 @@ public class PropertiesUtils {
     }
 
     /**
-     * Combines all of the specified properties objects, starting with the first object. This means that
+     * Combines all the specified properties objects, starting with the first object. This means that
      * properties that have the same key in different objects will end up with the value specified in
      * the last occurrence.
      *
      * @param properties The properties objects to be combined.
      *
-     * @return A single properties object containing all properties from all of the objects.
+     * @return A single properties object containing all properties from all the objects.
      */
     public static Properties combine(final Properties... properties) {
         final Properties aggregated = new Properties();
@@ -62,22 +63,11 @@ public class PropertiesUtils {
         return map;
     }
 
-    public static <T extends Properties> Predicate<T> empty() {
-        return new Predicate<T>() {
-            @Override
-            public boolean apply(@Nullable final T map) {
-                return map == null || map.isEmpty();
-            }
-        };
-    }
-
-    @SuppressWarnings("unused")
-    public static <T extends Properties> Predicate<T> notEmpty() {
-        return new Predicate<T>() {
-            @Override
-            public boolean apply(@Nullable final T map) {
-                return map != null && !map.isEmpty();
-            }
-        };
+    public static String propertize(final String name) {
+        final Matcher matcher = PATTERN_PROPERTY.matcher(name);
+        if (!matcher.matches()) {
+            return name;
+        }
+        return StringUtils.uncapitalize(matcher.group("property"));
     }
 }
