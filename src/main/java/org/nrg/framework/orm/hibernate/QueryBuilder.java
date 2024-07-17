@@ -168,6 +168,14 @@ public class QueryBuilder<E extends BaseHibernateEntity> {
         return _builder.not(isNull(property));
     }
 
+    public Predicate isMember(String property, Object value) {
+        return _builder.isMember(value, getExpression(property));
+    }
+
+    public Predicate isNotMember(String property, Object value) {
+        return _builder.isNotMember(value, getExpression(property));
+    }
+
     public Predicate eq(String property, Object value) {
         return Objects.nonNull(value) ? _builder.equal(getExpression(property), value) : isNull(property);
     }
@@ -286,15 +294,12 @@ public class QueryBuilder<E extends BaseHibernateEntity> {
         return and(mapToPredicates(properties));
     }
 
-    public long count(Predicate... predicates) {
-        CriteriaQuery<Long> criteriaQuery = getBuilder().createQuery(Long.class);
-        Root<E>             root          = criteriaQuery.from(_entityType.getJavaType());
-        criteriaQuery.select(getBuilder().count(root)).where(getBuilder().equal(root.get("enabled"), true));
-        return getEntityManager().createQuery(criteriaQuery).getSingleResult();
-    }
-
-    public long count(List<Predicate> predicates) {
-        return count(predicates.toArray(new Predicate[0]));
+    public long count() {
+        CriteriaQuery<Long> query = _builder.createQuery(Long.class);
+        Root<E> root = query.from(_entityType.getJavaType());
+        query.select(_builder.count(root));
+        query.where(_builder.equal(root.get("enabled"), true));
+        return getEntityManager().createQuery(query).getSingleResult();
     }
 
     /**
