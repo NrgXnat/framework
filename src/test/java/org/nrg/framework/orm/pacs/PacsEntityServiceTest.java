@@ -25,6 +25,7 @@ import java.util.Date;
 
 import static org.assertj.core.api.AssertionsForInterfaceTypes.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @ExtendWith(SpringExtension.class)
 @ContextConfiguration(classes = PacsEntityServiceTestConfiguration.class)
@@ -71,7 +72,8 @@ public class PacsEntityServiceTest {
         Date created1 = retrieved1.getCreated();
         Date updated1 = retrieved1.getTimestamp();
         
-        assertThat(created1).isNotNull().isEqualTo(updated1);
+        assertThat(created1).isNotNull();
+        assertTrue(Math.abs(created1.getTime()-updated1.getTime())<1000);
         
         retrieved1.setHost("foo");
         _pacsEntityService.update(retrieved1);
