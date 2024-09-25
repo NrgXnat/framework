@@ -9,46 +9,9 @@
 
 package org.nrg.framework.utilities;
 
-import static org.reflections.ReflectionUtils.withParametersCount;
-import static org.reflections.ReflectionUtils.withPattern;
-import static org.reflections.ReflectionUtils.withReturnType;
-
-import com.google.common.base.Function;
-import com.google.common.base.Joiner;
-import com.google.common.base.Predicate;
 import com.google.common.collect.ImmutableList;
-import com.google.common.collect.Lists;
-import java.io.File;
-import java.io.IOException;
-import java.io.InputStream;
-import java.lang.annotation.Annotation;
-import java.lang.reflect.AccessibleObject;
-import java.lang.reflect.Constructor;
-import java.lang.reflect.InvocationTargetException;
-import java.lang.reflect.Method;
-import java.lang.reflect.Modifier;
-import java.lang.reflect.ParameterizedType;
-import java.lang.reflect.Type;
-import java.lang.reflect.TypeVariable;
-import java.net.JarURLConnection;
-import java.net.URL;
-import java.net.URLDecoder;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.Collection;
-import java.util.Collections;
-import java.util.Enumeration;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Properties;
-import java.util.Set;
-import java.util.jar.JarEntry;
-import java.util.jar.JarFile;
-import java.util.regex.Pattern;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.io.FilenameUtils;
-import org.apache.commons.lang3.ArrayUtils;
 import org.apache.commons.lang3.ObjectUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.nrg.framework.annotations.XnatPlugin;
@@ -59,7 +22,26 @@ import org.nrg.framework.exceptions.NrgServiceRuntimeException;
 import org.nrg.framework.orm.hibernate.exceptions.InvalidDirectParameterizedClassUsageException;
 import org.reflections.ReflectionUtils;
 import org.reflections.Reflections;
-import org.reflections.scanners.ResourcesScanner;
+import org.reflections.scanners.Scanners;
+
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.lang.annotation.Annotation;
+import java.lang.reflect.*;
+import java.net.JarURLConnection;
+import java.net.URL;
+import java.net.URLDecoder;
+import java.util.*;
+import java.util.function.Function;
+import java.util.function.Predicate;
+import java.util.jar.JarEntry;
+import java.util.jar.JarFile;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+import static org.reflections.ReflectionUtils.*;
 
 @SuppressWarnings({"WeakerAccess"})
 @Slf4j
@@ -86,9 +68,9 @@ public class Reflection {
     /**
      * Returns the class object for the specified class name by calling <b>Class.forName()</b>. Unlike that method, If the
      * class name can't be found, this method returns <b>null</b> instead of throwing a <b>ClassNotFoundException</b>.
-     * 
+     *
      * @param className The name of the class to find.
-     *                  
+     *
      * @return The class object for the specified class name if found, otherwise <b>null</b>.
      */
     public static Class<?> getClass(final String className) {
@@ -98,7 +80,7 @@ public class Reflection {
             return null;
         }
     }
-    
+
     /**
      * Returns the hierarchy for the submitted class parameter. This includes only primary superclasses and terminates
      * at <b>Object</b>, which is not included in the returned hierarchy list.
@@ -108,7 +90,7 @@ public class Reflection {
      * @return A list of classes in the hierarchy, starting with the top-level class and descending to <b>Object</b>.
      */
     public static List<Class<?>> getClassHierarchy(final Class<?> topLevelClass) {
-        return getClassHierarchy(topLevelClass, Object.class, new ArrayList<Class<?>>());
+        return getClassHierarchy(topLevelClass, Object.class, new ArrayList<>());
     }
 
     /**
@@ -123,10 +105,10 @@ public class Reflection {
      */
     public static List<Class<?>> getClassHierarchy(final Class<?> topLevelClass, final Class<?> base) {
         if (!base.isAssignableFrom(topLevelClass)) {
-            log.warn("The class " + topLevelClass.getName() + " is not related to the specified base class " + base.getName() + " so the class hierarchy can't be calculated. Returning no results.");
+            log.warn("The class {} is not related to the specified base class {} so the class hierarchy can't be calculated. Returning no results.", topLevelClass.getName(), base.getName());
             return Collections.emptyList();
         }
-        return getClassHierarchy(topLevelClass, base, new ArrayList<Class<?>>());
+        return getClassHierarchy(topLevelClass, base, new ArrayList<>());
     }
 
     public static <T> Class<T> getParameterizedTypeForClass(final Class<?> clazz) {
@@ -148,6 +130,35 @@ public class Reflection {
         }
         //noinspection unchecked
         return (Class<T>) parameterizedType.getActualTypeArguments()[0];
+    }
+
+    public static Map<ParameterizedType, List<Type>> getParameterizedTypesForClass(final Class<?> clazz) {
+        final List<Type> supers = getParameterizedSupers(clazz);
+        return supers.stream()
+                     .filter(ParameterizedType.class::isInstance)
+                     .map(ParameterizedType.class::cast).collect(Collectors.toMap(Function.identity(), type -> Arrays.asList(type.getActualTypeArguments())));
+    }
+
+    public static List<Type> getParameterizedSupers(final Type type) {
+        if (type == null) {
+            return Collections.emptyList();
+        }
+        List<Type> types = new ArrayList<>();
+        Class<?>   clazz;
+        if (type instanceof Class) {
+            clazz = (Class<?>) type;
+        } else {
+            clazz = (Class<?>) ((ParameterizedType) type).getRawType();
+        }
+        if (!clazz.isInterface()) {
+            final Type superclass = clazz.getGenericSuperclass();
+            if (superclass != null && !superclass.equals(Object.class)) {
+                types.add(superclass);
+            }
+        }
+        types.addAll(Arrays.asList(clazz.getGenericInterfaces()));
+        types.addAll(types.stream().map(Reflection::getParameterizedSupers).flatMap(Collection::stream).collect(Collectors.toList()));
+        return types;
     }
 
     /**
@@ -231,7 +242,7 @@ public class Reflection {
             for (final Class<?> clazz : classes) {
                 try {
                     if (InjectableI.class.isAssignableFrom(clazz)) {
-                        ((InjectableI) clazz.newInstance()).execute(ObjectUtils.defaultIfNull(params, new HashMap<String, Object>()));
+                        ((InjectableI) clazz.newInstance()).execute(ObjectUtils.defaultIfNull(params, new HashMap<>()));
                     } else {
                         log.error("Reflection: {}.{} is NOT an implementation of InjectableI", _package, clazz.getName());
                     }
@@ -264,7 +275,7 @@ public class Reflection {
         final ParameterizedType parameterizedType = (ParameterizedType) type;
         for (final Type subtype : parameterizedType.getActualTypeArguments()) {
             if (subtype instanceof ParameterizedType) {
-                throw new NotConcreteTypeException(type, "The type " + type.toString() + " can not be a parameterized type");
+                throw new NotConcreteTypeException(type, "The type " + type + " can not be a parameterized type");
             }
             classes.add((Class<?>) subtype);
         }
@@ -314,8 +325,22 @@ public class Reflection {
     }
 
     @SafeVarargs
+    public static Map<String, Class<?>> getProperties(final Class<?> clazz, final Predicate<? super Method>... predicates) {
+        return getProperties(clazz, null, predicates);
+    }
+
+    @SafeVarargs
     public static List<Method> getGetters(final Class<?> clazz, final Predicate<? super Method>... predicates) {
         return getGetters(clazz, null, predicates);
+    }
+
+    @SafeVarargs
+    public static Map<String, Class<?>> getProperties(final Class<?> clazz, final Class<?> terminator, final Predicate<? super Method>... predicates) {
+        final List<Method> getters  = getGetters(clazz, terminator, predicates);
+        final List<String> all      = getters.stream().map(Method::getName).map(PropertiesUtils::propertize).collect(Collectors.toList());
+        final Set<String>  distinct = new HashSet<>(all);
+        log.debug("Found {} properties without distinct, {} distinct properties", all.size(), distinct.size());
+        return getters.stream().collect(Collectors.toMap(method -> PropertiesUtils.propertize(method.getName()), Method::getReturnType));
     }
 
     @SuppressWarnings("unchecked")
@@ -441,7 +466,7 @@ public class Reflection {
      * if an object submitted for the constructor is an <b>ArrayList</b>, <b>getConstructor()</b> will not match that to
      * a constructor that takes a <b>List</b>. This method checks for that downcast compatibility via the
      * <b>isAssignableFrom()</b> method.
-     *
+     * <p>
      * <b>Note:</b> This version of the method returns only publicly accessible constructors. If you need to find
      * protected or private constructors, call {@link #getConstructorForParameters(Class, int, Class[])}.
      *
@@ -452,12 +477,7 @@ public class Reflection {
      * @return A matching constructor, if any, <b>null</b> otherwise.
      */
     public static <T> Constructor<T> getConstructorForParameters(final Class<T> target, final Object... parameters) {
-        return getConstructorForParameters(target, Modifier.PUBLIC, Lists.transform(Arrays.asList(parameters), new Function<Object, Class<?>>() {
-            @Override
-            public Class<?> apply(final Object parameter) {
-                return parameter.getClass();
-            }
-        }).toArray(new Class[0]));
+        return getConstructorForParameters(target, Modifier.PUBLIC, Arrays.stream(parameters).map(Object::getClass).toArray(Class[]::new));
     }
 
     /**
@@ -466,7 +486,7 @@ public class Reflection {
      * if an object submitted for the constructor is an <b>ArrayList</b>, <b>getConstructor()</b> will not match that to
      * a constructor that takes a <b>List</b>. This method checks for that downcast compatibility via the
      * <b>isAssignableFrom()</b> method.
-     *
+     * <p>
      * <b>Note:</b> This version of the method returns only publicly accessible constructors. If you need to find
      * protected or private constructors, call {@link #getConstructorForParameters(Class, int, Class[])}.
      *
@@ -486,7 +506,7 @@ public class Reflection {
      * if an object submitted for the constructor is an <b>ArrayList</b>, <b>getConstructor()</b> will not match that to
      * a constructor that takes a <b>List</b>. This method checks for that downcast compatibility via the
      * <b>isAssignableFrom()</b> method.
-     *
+     * <p>
      * <b>Note:</b> This version of the method can return public, protected, and private constructors. If you want to
      * find only publicly accessible constructors, you can call {@link #getConstructorForParameters(Class, Class[])}.
      * To specify what access level of constructor you want to retrieve, you should specify the appropriate value from
@@ -583,12 +603,7 @@ public class Reflection {
     }
 
     public static Class<?>[] getClassTypes(final Object[] parameters) {
-        return Lists.transform(Arrays.asList(parameters), new Function<Object, Class<?>>() {
-            @Override
-            public Class<?> apply(final Object object) {
-                return object.getClass();
-            }
-        }).toArray(new Class<?>[0]);
+        return Arrays.stream(parameters).map(Object::getClass).toArray(Class[]::new);
     }
 
     @SuppressWarnings("unused")
@@ -598,7 +613,7 @@ public class Reflection {
             return null;
         }
         if (resources.size() > 1) {
-            throw new RuntimeException("You assumed there was only one resource with the package " + resourcePackage + " and the name " + resourcePattern + ", but that's not true: there are " + resources.size() + " of them (make sure your 'pattern' isn't actually a regex pattern but just a standard name): " + Joiner.on(", ").join(resources));
+            throw new RuntimeException("You assumed there was only one resource with the package " + resourcePackage + " and the name " + resourcePattern + ", but that's not true: there are " + resources.size() + " of them (make sure your 'pattern' isn't actually a regex pattern but just a standard name): " + String.join(", ", resources));
         }
         return (String) resources.toArray()[0];
     }
@@ -639,7 +654,7 @@ public class Reflection {
                 continue;
             }
 
-            // Get all of the parameter types for the current candidate constructor.
+            // Get all the parameter types for the current candidate constructor.
             final Class<?>[] candidateParameterTypes = isConstructor ? ((Constructor) candidate).getParameterTypes() : ((Method) candidate).getParameterTypes();
 
             // If the number of parameter types don't match, then this isn't a match.
@@ -649,7 +664,7 @@ public class Reflection {
             }
             // Let's assume the best.
             boolean match = true;
-            // Now go through all of the parameters.
+            // Now go through all the parameters.
             for (int index = 0; index < candidateParameterTypes.length; index++) {
                 // If we can't assign this submitted parameter to the candidate parameter...
                 if (!matchParameterTypes(candidateParameterTypes[index], parameterTypes[index])) {
@@ -688,24 +703,18 @@ public class Reflection {
     }
 
     private static Reflections getReflectionsForPackage(final String resourcePackage) {
-        if (!_reflectionsCache.containsKey(resourcePackage)) {
-            _reflectionsCache.put(resourcePackage, new Reflections(resourcePackage, new ResourcesScanner()));
-        }
-        return _reflectionsCache.get(resourcePackage);
+        return _reflectionsCache.computeIfAbsent(resourcePackage, (packageName) -> new Reflections(packageName, Scanners.Resources));
     }
 
-    @SuppressWarnings("rawtypes")
     @SafeVarargs
     private static List<Method> getMethodsUpToSuperclass(final Class<?> subclass, final Class<?> terminator, final List<Predicate<? super Method>> predicates, final Predicate<? super Method>... added) {
-        final Predicate[] asArray   = predicates.toArray(new Predicate[0]);
-        final Predicate[] submitted = added.length == 0 ? asArray : ArrayUtils.addAll(asArray, added);
-        //noinspection unchecked
-        final List<Method> methods    = new ArrayList<>(ReflectionUtils.getMethods(subclass, submitted));
-        final Class<?>     superclass = subclass.getSuperclass();
+        @SuppressWarnings("unchecked")
+        Set<Method> methods = ReflectionUtils.getMethods(subclass, Stream.concat(predicates.stream(), Arrays.stream(added)).toArray(Predicate[]::new));
+        final Class<?> superclass = subclass.getSuperclass();
         if (superclass != null && !superclass.equals(Object.class) && (terminator == null || !terminator.equals(superclass))) {
             methods.addAll(getMethodsUpToSuperclass(superclass, terminator, predicates));
         }
-        return methods;
+        return new ArrayList<>(methods);
     }
 
     private static List<Predicate<? super Method>> getGetterPredicate() {
@@ -745,5 +754,5 @@ public class Reflection {
 
     private static final List<Class<?>>           WRAPPERS          = ImmutableList.of(Boolean.class, Byte.class, Character.class, Double.class, Float.class, Integer.class, Long.class, Short.class, Void.class);
     private static final List<Class<?>>           PRIMITIVES        = ImmutableList.of(boolean.class, byte.class, char.class, double.class, float.class, int.class, long.class, short.class, void.class);
-    private static final Map<String, Reflections> _reflectionsCache = Collections.synchronizedMap(new HashMap<String, Reflections>());
+    private static final Map<String, Reflections> _reflectionsCache = Collections.synchronizedMap(new HashMap<>());
 }

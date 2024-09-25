@@ -8,11 +8,12 @@
  */
 package org.nrg.framework.exceptions;
 
-import com.google.common.base.Objects;
+import org.apache.commons.lang3.StringUtils;
+
+import java.util.Objects;
 
 /**
  * @author Kevin A. Archie &lt;karchie@wustl.edu&gt;
- *
  */
 @SuppressWarnings("unused")
 public final class CanceledOperationException extends Exception {
@@ -56,7 +57,7 @@ public final class CanceledOperationException extends Exception {
      * @see java.lang.Object#hashCode()
      */
     public int hashCode() {
-        return Objects.hashCode(getMessage(), getCause());
+        return Objects.hash(getMessage(), getCause());
     }
 
     /*
@@ -64,12 +65,11 @@ public final class CanceledOperationException extends Exception {
      * @see java.lang.Object#equals(java.lang.Object)
      */
     public boolean equals(final Object o) {
-        if (o instanceof CanceledOperationException) {
-            final Exception e = (Exception)o;
-            return Objects.equal(getMessage(), e.getMessage()) &&
-            Objects.equal(getCause(), e.getCause());
-        } else {
+        if (!(o instanceof CanceledOperationException)) {
             return false;
         }
+        final Exception e = (Exception) o;
+        return StringUtils.equals(getMessage(), e.getMessage()) &&
+               Objects.equals(getCause(), e.getCause());
     }
 }

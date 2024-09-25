@@ -10,7 +10,6 @@ package org.nrg.framework.io;
 
 import java.io.File;
 import java.text.MessageFormat;
-
 import com.google.common.base.Function;
 
 /**

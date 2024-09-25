@@ -15,14 +15,14 @@ import org.apache.commons.io.IOUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.text.StringSubstitutor;
 import org.assertj.core.util.Files;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.nrg.framework.utilities.BasicXnatResourceLocator;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
 import org.springframework.test.context.ContextConfiguration;
-import org.springframework.test.context.junit4.SpringJUnit4ClassRunner;
+import org.springframework.test.context.junit.jupiter.SpringExtension;
 import org.w3c.dom.Document;
 import org.w3c.dom.NodeList;
 import org.xml.sax.InputSource;
@@ -30,7 +30,6 @@ import org.xml.sax.SAXException;
 import org.xml.sax.SAXParseException;
 import org.xml.sax.helpers.DefaultHandler;
 
-import javax.xml.parsers.ParserConfigurationException;
 import javax.xml.transform.TransformerException;
 import java.io.*;
 import java.nio.charset.Charset;
@@ -38,9 +37,11 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import static org.junit.Assert.*;
+import static org.assertj.core.api.AssertionsForClassTypes.entry;
+import static org.assertj.core.api.AssertionsForInterfaceTypes.assertThat;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
-@RunWith(SpringJUnit4ClassRunner.class)
+@ExtendWith(SpringExtension.class)
 @ContextConfiguration(classes = TestSerializerServiceConfiguration.class)
 public class TestSerializerService {
     public TestSerializerService() {
@@ -65,169 +66,180 @@ public class TestSerializerService {
         values.put("eight", Double.POSITIVE_INFINITY);
 
         final String serialized = _serializer.toJson(values);
-
-        assertNotNull(serialized);
+        assertThat(serialized).isNotNull().isNotEmpty();
 
         final Map<String, Double> deserialized = _serializer.deserializeJson(serialized, SerializerService.TYPE_REF_MAP_STRING_DOUBLE);
-
-        assertNotNull(deserialized);
-        assertFalse(Double.isInfinite(deserialized.get("one")));
-        assertFalse(Double.isInfinite(deserialized.get("two")));
-        assertFalse(Double.isInfinite(deserialized.get("three")));
-        assertFalse(Double.isInfinite(deserialized.get("four")));
-        assertFalse(Double.isInfinite(deserialized.get("five")));
-        assertFalse(Double.isNaN(deserialized.get("one")));
-        assertFalse(Double.isNaN(deserialized.get("two")));
-        assertFalse(Double.isNaN(deserialized.get("three")));
-        assertFalse(Double.isNaN(deserialized.get("four")));
-        assertFalse(Double.isNaN(deserialized.get("five")));
-        assertTrue(Double.isNaN(deserialized.get("six")));
-        assertTrue(Double.isInfinite(deserialized.get("seven")));
-        assertTrue(Double.isInfinite(deserialized.get("eight")));
+        assertThat(deserialized).isNotNull()
+                                .isNotEmpty();
+        assertThat(Double.isInfinite(deserialized.get("one"))).isFalse();
+        assertThat(Double.isInfinite(deserialized.get("two"))).isFalse();
+        assertThat(Double.isInfinite(deserialized.get("three"))).isFalse();
+        assertThat(Double.isInfinite(deserialized.get("four"))).isFalse();
+        assertThat(Double.isInfinite(deserialized.get("five"))).isFalse();
+        assertThat(Double.isNaN(deserialized.get("one"))).isFalse();
+        assertThat(Double.isNaN(deserialized.get("two"))).isFalse();
+        assertThat(Double.isNaN(deserialized.get("three"))).isFalse();
+        assertThat(Double.isNaN(deserialized.get("four"))).isFalse();
+        assertThat(Double.isNaN(deserialized.get("five"))).isFalse();
+        assertThat(Double.isNaN(deserialized.get("six"))).isTrue();
+        assertThat(Double.isInfinite(deserialized.get("seven"))).isTrue();
+        assertThat(Double.isInfinite(deserialized.get("eight"))).isTrue();
     }
 
     @Test
     public void testAnnotatedMixIn() throws IOException {
         final SimpleBean bean = new SimpleBean(RELEVANT, IGNORED);
-        assertNotNull(bean);
-        assertEquals(RELEVANT, bean.getRelevantField());
-        assertEquals(IGNORED, bean.getIgnoredField());
+        assertThat(bean).isNotNull()
+                        .hasFieldOrPropertyWithValue("relevantField", RELEVANT)
+                        .hasFieldOrPropertyWithValue("ignoredField", IGNORED);
 
         final String json = _serializer.toJson(bean);
-        assertNotNull(json);
+        assertThat(json).isNotNull().isNotEmpty();
         final Map<String, String> map = _serializer.deserializeJsonToMapOfStrings(json);
-        assertTrue(map.containsKey("relevantField"));
-        assertFalse(map.containsKey("ignoredField"));
-        assertEquals(RELEVANT, map.get("relevantField"));
+        assertThat(map).isNotNull()
+                       .isNotEmpty()
+                       .contains(entry("relevantField", RELEVANT))
+                       .doesNotContainKey("ignoredField");
     }
 
     @Test
     public void testXmlTransform() throws IOException, SAXException, TransformerException {
         final Document document = _serializer.parse(BasicXnatResourceLocator.getResource("classpath:org/nrg/framework/services/no_xxe.xml"));
         final String   xml      = _serializer.toXml(document);
-
-        assertTrue(StringUtils.isNotBlank(xml));
+        assertThat(xml).isNotNull().isNotEmpty();
 
         final Writer writer = new StringWriter();
         _serializer.toXml(document, writer);
         final String written = writer.toString();
 
-        assertTrue(StringUtils.isNotBlank(written));
-        assertEquals(xml, written);
+        assertThat(written).isNotNull().isNotEmpty().isEqualTo(xml);
 
         final File temporaryFile = Files.newTemporaryFile();
         temporaryFile.deleteOnExit();
 
         _serializer.toXml(document, new FileWriter(temporaryFile));
         final String fromFile = FileUtils.readFileToString(temporaryFile, Charset.defaultCharset());
-
-        assertTrue(StringUtils.isNotBlank(fromFile));
-        assertEquals(xml, fromFile);
+        assertThat(fromFile).isNotNull().isNotEmpty().isEqualTo(xml);
     }
 
-    @Test(expected = SAXParseException.class)
-    public void testEntityExpansionParseStringSuppression() throws IOException, SAXException, TransformerException {
-        final Document plainParsed      = _serializer.parse(BasicXnatResourceLocator.getResource("classpath:org/nrg/framework/services/no_xxe.xml"));
-        final String   plainTransformed = _serializer.toXml(plainParsed);
-        assertFalse(plainTransformed.contains("This is the stuff I injected."));
+    @Test
+    public void testEntityExpansionParseStringSuppression() {
+        assertThrows(SAXParseException.class, () -> {
+            final Document plainParsed      = _serializer.parse(BasicXnatResourceLocator.getResource("classpath:org/nrg/framework/services/no_xxe.xml"));
+            final String   plainTransformed = _serializer.toXml(plainParsed);
+            assertThat(plainTransformed).isNotNull()
+                                        .doesNotContain("This is the stuff I injected.");
 
-        final String   resolved = getResolvedXmlWithInjection();
-        final Document document = _serializer.parse(resolved);
-        checkJava7Suppression(document);
-        fail("This test should have thrown a SAXParserException when parsing vulnerable XML.");
+            final String   resolved = getResolvedXmlWithInjection();
+            final Document document = _serializer.parse(resolved);
+            checkJava7Suppression(document);
+        });
     }
 
-    @Test(expected = SAXParseException.class)
-    public void testEntityExpansionParseResourceSuppression() throws IOException, SAXException {
-        final Resource resolved = getResolvedXmlWithInjectionAsResource();
-        final Document document = _serializer.parse(resolved);
-        checkJava7Suppression(document);
-        fail("This test should have thrown a SAXParserException when parsing vulnerable XML.");
+    @Test
+    public void testEntityExpansionParseResourceSuppression() {
+        assertThrows(SAXParseException.class, () -> {
+            final Resource resolved = getResolvedXmlWithInjectionAsResource();
+            final Document document = _serializer.parse(resolved);
+            checkJava7Suppression(document);
+        });
     }
 
-    @Test(expected = SAXParseException.class)
-    public void testEntityExpansionParseInputStreamSuppression() throws IOException, SAXException {
-        final InputStream resolved = getResolvedXmlWithInjectionAsInputStream();
-        final Document    document = _serializer.parse(resolved);
-        checkJava7Suppression(document);
-        fail("This test should have thrown a SAXParserException when parsing vulnerable XML.");
+    @Test
+    public void testEntityExpansionParseInputStreamSuppression() {
+        assertThrows(SAXParseException.class, () -> {
+            final InputStream resolved = getResolvedXmlWithInjectionAsInputStream();
+            final Document    document = _serializer.parse(resolved);
+            checkJava7Suppression(document);
+        });
     }
 
-    @Test(expected = SAXParseException.class)
-    public void testEntityExpansionSaxParseInputStreamSuppression() throws IOException, SAXException, ParserConfigurationException {
-        final Resource resource = BasicXnatResourceLocator.getResource("classpath:org/nrg/framework/services/no_xxe.xml");
-        final String   xml      = IOUtils.toString(new FileReader(resource.getFile()));
+    @Test
+    public void testEntityExpansionSaxParseInputStreamSuppression() {
+        assertThrows(SAXParseException.class, () -> {
+            final Resource resource = BasicXnatResourceLocator.getResource("classpath:org/nrg/framework/services/no_xxe.xml");
+            final String   xml      = IOUtils.toString(new FileReader(resource.getFile()));
 
-        final TestValidationHandler handler1 = new TestValidationHandler();
-        _serializer.parseText(xml, handler1);
-        assertTrue(handler1.isValid());
+            final TestValidationHandler handler1 = new TestValidationHandler();
+            _serializer.parseText(xml, handler1);
+            assertThat(handler1).isNotNull()
+                                .hasFieldOrPropertyWithValue("valid", true);
 
-        final TestValidationHandler handler2 = new TestValidationHandler();
-        _serializer.parse(resource.getURL().toString(), handler2);
-        assertTrue(handler2.isValid());
+            final TestValidationHandler handler2 = new TestValidationHandler();
+            _serializer.parse(resource.getURL().toString(), handler2);
+            assertThat(handler2).isNotNull()
+                                .hasFieldOrPropertyWithValue("valid", true);
 
-        final Resource              resolved = getResolvedXmlWithInjectionAsResource();
-        final TestValidationHandler handler3 = new TestValidationHandler("hack", "This is the stuff I injected.");
-        _serializer.parseText(IOUtils.toString(new FileReader(resolved.getFile())), handler3);
-        checkJava7Suppression(handler3);
+            final Resource              resolved = getResolvedXmlWithInjectionAsResource();
+            final TestValidationHandler handler3 = new TestValidationHandler("hack", "This is the stuff I injected.");
+            _serializer.parseText(IOUtils.toString(new FileReader(resolved.getFile())), handler3);
+            checkJava7Suppression(handler3);
+        });
     }
 
-    @Test(expected = SAXParseException.class)
-    public void testBillionLaughsSuppression() throws IOException, SAXException {
-        final Resource billionLaughsXml = BasicXnatResourceLocator.getResource("classpath:org/nrg/framework/services/billion_laughs.xml");
-        assertNotNull(billionLaughsXml);
-        assertTrue(billionLaughsXml.contentLength() > 0);
-        _serializer.parse(billionLaughsXml);
-        fail("This test should have thrown a SAXParserException when parsing vulnerable XML.");
+    @Test
+    public void testBillionLaughsSuppression() {
+        assertThrows(SAXParseException.class, () -> {
+            final Resource billionLaughsXml = BasicXnatResourceLocator.getResource("classpath:org/nrg/framework/services/billion_laughs.xml");
+            assertThat(billionLaughsXml).isNotNull();
+            assertThat(billionLaughsXml.contentLength()).isNotNull().isGreaterThan(0);
+            _serializer.parse(billionLaughsXml);
+        });
     }
 
-    @Test(expected = SAXParseException.class)
-    public void testBillionLaughsValidateSchemaSuppression() throws Exception {
-        final Resource       billionLaughsXml = BasicXnatResourceLocator.getResource("classpath:org/nrg/framework/services/billion_laughs.xml");
-        final DefaultHandler handler          = _serializer.validateSchema(billionLaughsXml.getURL().toString(), null);
-        assertNotNull(handler);
-        fail("This test should have thrown a SAXParserException when parsing vulnerable XML.");
+    @Test
+    public void testBillionLaughsValidateSchemaSuppression() {
+        assertThrows(SAXParseException.class, () -> {
+            final Resource       billionLaughsXml = BasicXnatResourceLocator.getResource("classpath:org/nrg/framework/services/billion_laughs.xml");
+            final DefaultHandler handler          = _serializer.validateSchema(billionLaughsXml.getURL().toString(), null);
+            assertThat(handler).isNotNull();
+        });
     }
 
-    @Test(expected = SAXParseException.class)
-    public void testBillionLaughsValidateResourceSuppression() throws Exception {
-        final Resource       billionLaughsXml = BasicXnatResourceLocator.getResource("classpath:org/nrg/framework/services/billion_laughs.xml");
-        final DefaultHandler handler          = _serializer.validateResource(billionLaughsXml, null);
-        assertNotNull(handler);
-        fail("This test should have thrown a SAXParserException when parsing vulnerable XML.");
+    @Test
+    public void testBillionLaughsValidateResourceSuppression() {
+        assertThrows(SAXParseException.class, () -> {
+            final Resource       billionLaughsXml = BasicXnatResourceLocator.getResource("classpath:org/nrg/framework/services/billion_laughs.xml");
+            final DefaultHandler handler          = _serializer.validateResource(billionLaughsXml, null);
+            assertThat(handler).isNotNull();
+        });
     }
 
-    @Test(expected = SAXParseException.class)
-    public void testBillionLaughsValidateReaderSuppression() throws Exception {
-        final Resource       billionLaughsXml = BasicXnatResourceLocator.getResource("classpath:org/nrg/framework/services/billion_laughs.xml");
-        final DefaultHandler handler          = _serializer.validateReader(new InputStreamReader(billionLaughsXml.getInputStream()), null);
-        assertNotNull(handler);
-        fail("This test should have thrown a SAXParserException when parsing vulnerable XML.");
+    @Test
+    public void testBillionLaughsValidateReaderSuppression() {
+        assertThrows(SAXParseException.class, () -> {
+            final Resource       billionLaughsXml = BasicXnatResourceLocator.getResource("classpath:org/nrg/framework/services/billion_laughs.xml");
+            final DefaultHandler handler          = _serializer.validateReader(new InputStreamReader(billionLaughsXml.getInputStream()), null);
+            assertThat(handler).isNotNull();
+        });
     }
 
-    @Test(expected = SAXParseException.class)
-    public void testBillionLaughsValidateInputStreamSuppression() throws Exception {
-        final Resource       billionLaughsXml = BasicXnatResourceLocator.getResource("classpath:org/nrg/framework/services/billion_laughs.xml");
-        final DefaultHandler handler          = _serializer.validateInputStream(billionLaughsXml.getInputStream(), null);
-        assertNotNull(handler);
-        fail("This test should have thrown a SAXParserException when parsing vulnerable XML.");
+    @Test
+    public void testBillionLaughsValidateInputStreamSuppression() {
+        assertThrows(SAXParseException.class, () -> {
+            final Resource       billionLaughsXml = BasicXnatResourceLocator.getResource("classpath:org/nrg/framework/services/billion_laughs.xml");
+            final DefaultHandler handler          = _serializer.validateInputStream(billionLaughsXml.getInputStream(), null);
+            assertThat(handler).isNotNull();
+        });
     }
 
-    @Test(expected = SAXParseException.class)
-    public void testBillionLaughsValidateStringSuppression() throws Exception {
-        final StringWriter billionLaughsXml = new StringWriter();
-        IOUtils.copy(BasicXnatResourceLocator.getResource("classpath:org/nrg/framework/services/billion_laughs.xml").getInputStream(), billionLaughsXml, Charset.defaultCharset());
-        final DefaultHandler handler = _serializer.validateString(billionLaughsXml.toString(), null);
-        assertNotNull(handler);
-        fail("This test should have thrown a SAXParserException when parsing vulnerable XML.");
+    @Test
+    public void testBillionLaughsValidateStringSuppression() {
+        assertThrows(SAXParseException.class, () -> {
+            final StringWriter billionLaughsXml = new StringWriter();
+            IOUtils.copy(BasicXnatResourceLocator.getResource("classpath:org/nrg/framework/services/billion_laughs.xml").getInputStream(), billionLaughsXml, Charset.defaultCharset());
+            final DefaultHandler handler = _serializer.validateString(billionLaughsXml.toString(), null);
+            assertThat(handler).isNotNull();
+        });
     }
 
-    @Test(expected = SAXParseException.class)
-    public void testBillionLaughsValidateSuppression() throws Exception {
-        final Resource       billionLaughsXml = BasicXnatResourceLocator.getResource("classpath:org/nrg/framework/services/billion_laughs.xml");
-        final DefaultHandler handler          = _serializer.validate(new InputSource(billionLaughsXml.getInputStream()), null);
-        assertNotNull(handler);
-        fail("This test should have thrown a SAXParserException when parsing vulnerable XML.");
+    @Test
+    public void testBillionLaughsValidateSuppression() {
+        assertThrows(SAXParseException.class, () -> {
+            final Resource       billionLaughsXml = BasicXnatResourceLocator.getResource("classpath:org/nrg/framework/services/billion_laughs.xml");
+            final DefaultHandler handler          = _serializer.validate(new InputSource(billionLaughsXml.getInputStream()), null);
+            assertThat(handler).isNotNull();
+        });
     }
 
     private String getResolvedXmlWithInjection() throws IOException {

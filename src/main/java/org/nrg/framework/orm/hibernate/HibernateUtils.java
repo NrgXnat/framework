@@ -10,6 +10,7 @@
 package org.nrg.framework.orm.hibernate;
 
 import com.google.common.collect.ImmutableSet;
+import lombok.extern.slf4j.Slf4j;
 import org.nrg.framework.orm.hibernate.annotations.Auditable;
 
 import javax.persistence.ElementCollection;
@@ -26,6 +27,8 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 
+@SuppressWarnings("deprecation")
+@Slf4j
 public class HibernateUtils {
 
     /**
@@ -41,7 +44,7 @@ public class HibernateUtils {
      * Tests whether the entity is auditable. Auditable entities are not deleted in delete operations,
      * but instead are disabled by calling the {@link BaseHibernateEntity#setEnabled(boolean)} method
      * with the value <b>false</b>.
-     *
+     * <p>
      * Classes are by default not auditable. You can declare an entity class to be auditable by adding
      * the {@link Auditable} annotation to the class declaration.
      *
@@ -59,7 +62,7 @@ public class HibernateUtils {
      * Tests whether the entity is auditable. Auditable entities are not deleted in delete operations,
      * but instead are disabled by calling the {@link BaseHibernateEntity#setEnabled(boolean)} method
      * with the value <b>false</b>.
-     *
+     * <p>
      * Classes are by default not auditable. You can declare an entity class to be auditable by adding
      * the {@link Auditable} annotation to the class declaration.
      *
@@ -115,6 +118,7 @@ public class HibernateUtils {
      *
      * @throws SQLException If something goes wrong while querying the database.
      */
+    @SuppressWarnings("unused")
     public static Map<String, Boolean> checkTablesExist(final DataSource dataSource, final String... tables) throws SQLException {
         final Map<String, Boolean> exists = new HashMap<>(tables.length);
         for (final String table : tables) {
@@ -128,12 +132,55 @@ public class HibernateUtils {
                 if (names.contains(tableName)) {
                     exists.put(tableName, true);
                 }
-                // If we've found all of the requested table names, we can just stop.
+                // If we've found all the requested table names, we can just stop.
                 if (!exists.containsValue(false)) {
                     return exists;
                 }
             }
         }
         return exists;
+    }
+
+    /**
+     * Determines if the submitted value is the default value for class members of the specified type. For non-primitive
+     * types, the default value is null, while the default value varies for primitive types.
+     *
+     * @param type  The class of the submitted value
+     * @param value The value to check as default
+     *
+     * @return Returns true if the value is the default value for the submitted type, false otherwise.
+     */
+    public static boolean isDefaultValue(final Class<?> type, final Object value) {
+        // It's not primitive so the default value is null.
+        if (!type.isPrimitive()) {
+            return value == null;
+        }
+        // Default value for boolean is false
+        if (type.equals(boolean.class)) {
+            return !((boolean) value);
+        }
+        if (type.equals(byte.class)) {
+            return ((byte) value) == 0;
+        }
+        if (type.equals(char.class)) {
+            return ((char) value) == '\u0000';
+        }
+        if (type.equals(double.class)) {
+            return ((double) value) == 0.0d;
+        }
+        if (type.equals(float.class)) {
+            return ((float) value) == 0.0f;
+        }
+        if (type.equals(int.class)) {
+            return ((int) value) == 0;
+        }
+        if (type.equals(long.class)) {
+            return ((long) value) == 0L;
+        }
+        if (type.equals(short.class)) {
+            return ((short) value) == 0;
+        }
+        log.warn("I was asked if a value {} was the default value for return type {}: the type is primitive per Class.isPrimitive() call but doesn't match one of boolean, byte, char, double, float, int, long, or short", value, type);
+        return false;
     }
 }

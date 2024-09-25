@@ -15,6 +15,7 @@ import org.slf4j.event.Level;
 /**
  * Provides common functions for exception handlers.
  */
+@SuppressWarnings("unused")
 public abstract class AbstractExceptionHandler implements ExceptionHandler {
     @Override
     public abstract boolean handles(final Throwable throwable);

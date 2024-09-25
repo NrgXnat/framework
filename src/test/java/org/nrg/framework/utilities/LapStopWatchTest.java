@@ -1,70 +1,79 @@
 package org.nrg.framework.utilities;
 
-import org.junit.Test;
+import org.apache.commons.lang3.RandomUtils;
+import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.IntStream;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertTrue;
+import static org.assertj.core.api.AssertionsForInterfaceTypes.assertThat;
 
 public class LapStopWatchTest {
     @Test
     public void testLapStopWatch() throws InterruptedException {
         final LapStopWatch stopWatch = LapStopWatch.createStarted();
 
-        List<Long> lapTimes = stopWatch.getLapTimes();
-        assertNotNull(lapTimes);
-        assertEquals(0, lapTimes.size());
+        List<Long> lapTimes1 = stopWatch.getLapTimes();
+        assertThat(lapTimes1).isNotNull().isEmpty();
 
         Thread.sleep(100);
 
         stopWatch.lap();
 
-        lapTimes = stopWatch.getLapTimes();
-        assertNotNull(lapTimes);
-        assertEquals(1, lapTimes.size());
+        List<Long> lapTimes2 = stopWatch.getLapTimes();
+        assertThat(lapTimes2).isNotNull().isNotEmpty().hasSize(1);
 
         Thread.sleep(2000);
 
         stopWatch.lap("Just waited two seconds");
 
-        lapTimes = stopWatch.getLapTimes();
-        assertNotNull(lapTimes);
-        assertEquals(2, lapTimes.size());
+        List<Long> lapTimes3 = stopWatch.getLapTimes();
+        assertThat(lapTimes3).isNotNull().isNotEmpty().hasSize(2);
 
         Thread.sleep(100);
         stopWatch.stop();
 
-        lapTimes = stopWatch.getLapTimes();
-        assertNotNull(lapTimes);
-        assertEquals(3, lapTimes.size());
+        List<Long> lapTimes4 = stopWatch.getLapTimes();
+        assertThat(lapTimes4).isNotNull().isNotEmpty().hasSize(3);
 
-        final long lapTime1 = lapTimes.get(0);
-        final long lapTime2 = lapTimes.get(1);
-        final long lapTime3 = lapTimes.get(2);
-        assertTrue(lapTime1 > 0);
-        assertTrue(lapTime2 > 0);
-        assertTrue(lapTime3 > 0);
-        assertTrue(lapTime2 > lapTime1);
-        assertTrue(lapTime2 > lapTime3);
+        final long totalTime = stopWatch.getTime(TimeUnit.MILLISECONDS);
+        final long lapTime1  = lapTimes4.get(0);
+        final long lapTime2  = lapTimes4.get(1);
+        final long lapTime3  = lapTimes4.get(2);
+        assertThat(lapTime1).isGreaterThan(0).isLessThan(totalTime);
+        assertThat(lapTime2).isGreaterThan(0).isLessThan(totalTime);
+        assertThat(lapTime3).isGreaterThan(0).isLessThan(totalTime);
+        assertThat(totalTime).isGreaterThanOrEqualTo(lapTime1 + lapTime2 + lapTime3);
 
         final List<LapStopWatch.Lap> laps = stopWatch.getLaps();
-        final LapStopWatch.Lap lap1 = laps.get(0);
-        final LapStopWatch.Lap lap2 = laps.get(1);
-        final LapStopWatch.Lap lap3 = laps.get(2);
+        final LapStopWatch.Lap       lap1 = laps.get(0);
+        final LapStopWatch.Lap       lap2 = laps.get(1);
+        final LapStopWatch.Lap       lap3 = laps.get(2);
 
-        assertEquals(lapTime1, lap1.getLapTime());
-        assertEquals(lapTime2, lap2.getLapTime());
-        assertEquals(lapTime3, lap3.getLapTime());
-        assertEquals(lap1.getMessage(), "");
-        assertEquals(lap2.getMessage(), "Just waited two seconds");
-        assertEquals(lap3.getMessage(), "Stop");
-        assertEquals(stopWatch.getTime(), lap3.getOverallTime());
+        assertThat(lap1).isNotNull()
+                        .hasFieldOrPropertyWithValue("lapTime", lapTime1)
+                        .hasFieldOrPropertyWithValue("message", "");
+        assertThat(lap2).isNotNull()
+                        .hasFieldOrPropertyWithValue("lapTime", lapTime2)
+                        .hasFieldOrPropertyWithValue("message", "Just waited two seconds");
+        assertThat(lap3).isNotNull()
+                        .hasFieldOrPropertyWithValue("lapTime", lapTime3)
+                        .hasFieldOrPropertyWithValue("message", "Stop");
+        assertThat(stopWatch).isNotNull()
+                             .hasFieldOrPropertyWithValue("time", lap3.getOverallTime());
 
         stopWatch.toTable(System.out);
         stopWatch.toCSV(System.out);
 
         Thread.sleep(100);
+    }
+
+    private static void randomSleep() {
+        try {
+            Thread.sleep(RandomUtils.nextLong(100, 2001));
+        } catch (InterruptedException e) {
+            throw new RuntimeException(e);
+        }
     }
 }

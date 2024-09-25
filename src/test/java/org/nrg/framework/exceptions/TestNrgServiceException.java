@@ -9,20 +9,22 @@
 
 package org.nrg.framework.exceptions;
 
-import static org.junit.Assert.assertEquals;
+import static org.assertj.core.api.AssertionsForClassTypes.assertThat;
 
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
 public class TestNrgServiceException {
-	@Test
-	public void testBasicException() {
-		NrgServiceException exception = new NrgServiceException();
-		assertEquals(NrgServiceError.Default, exception.getServiceError());
-	}
+    @Test
+    public void testBasicException() {
+        NrgServiceException exception = new NrgServiceException();
+        assertThat(exception).isNotNull()
+                             .hasFieldOrPropertyWithValue("serviceError", NrgServiceError.Default);
+    }
 
-	@Test
-	public void testExceptionWithErrorCode() {
-	    NrgServiceException exception = new NrgServiceException(NrgServiceError.Unknown);
-	    assertEquals(NrgServiceError.Unknown, exception.getServiceError());
-	}
+    @Test
+    public void testExceptionWithErrorCode() {
+        NrgServiceException exception = new NrgServiceException(NrgServiceError.Unknown);
+        assertThat(exception).isNotNull()
+                             .hasFieldOrPropertyWithValue("serviceError", NrgServiceError.Unknown);
+    }
 }

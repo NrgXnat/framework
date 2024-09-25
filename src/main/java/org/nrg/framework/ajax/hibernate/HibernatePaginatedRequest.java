@@ -1,29 +1,29 @@
 package org.nrg.framework.ajax.hibernate;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
 import org.apache.commons.collections.MapUtils;
-import org.hibernate.criterion.Criterion;
-import org.hibernate.criterion.Order;
-import org.hibernate.metadata.ClassMetadata;
+import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.tuple.Pair;
 import org.nrg.framework.ajax.PaginatedRequest;
-import org.nrg.framework.orm.hibernate.AbstractHibernateDAO;
 
 import javax.annotation.Nonnull;
 import java.util.AbstractMap;
-import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-@NoArgsConstructor
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 @SuperBuilder(toBuilder = true)
 public abstract class HibernatePaginatedRequest extends PaginatedRequest {
     public boolean hasFilters() {
         return !MapUtils.isEmpty(filtersMap);
     }
 
+    @JsonIgnore
     @Nonnull
-    public List<Criterion> getCriterion(final ClassMetadata classMetadata) {
+    public Map<String, HibernateFilter> getCriterion() {
         final Map<String, HibernateFilter> filters = filtersMap.entrySet()
                                                                .stream()
                                                                .filter(entry -> HibernateFilter.class.isAssignableFrom(entry.getValue().getClass()))
@@ -33,10 +33,10 @@ public abstract class HibernatePaginatedRequest extends PaginatedRequest {
             throw new RuntimeException("Invalid filter");
         }
 
-        return filters.entrySet().stream().map(entry -> entry.getValue().makeCriterion(entry.getKey(), classMetadata)).collect(Collectors.toList());
+        return filters;
     }
 
-    public Order getOrder() {
-        return AbstractHibernateDAO.getOrder(getSortColumn(), getSortDir());
+    public Pair<SortDir, String> getOrder() {
+        return StringUtils.isBlank(getSortColumn()) ? null : Pair.of(getSortDir(), getSortColumn());
     }
 }

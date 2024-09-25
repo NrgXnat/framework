@@ -12,6 +12,7 @@ package org.nrg.framework.orm.hibernate;
 import com.google.common.collect.ImmutableMap;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.ArrayUtils;
+import org.hibernate.SessionFactory;
 import org.nrg.framework.ajax.hibernate.HibernatePaginatedRequest;
 import org.nrg.framework.exceptions.NotFoundException;
 import org.nrg.framework.exceptions.NrgServiceError;
@@ -30,39 +31,37 @@ import javax.annotation.Nonnull;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
-import java.util.*;
+import java.util.Arrays;
+import java.util.Date;
+import java.util.List;
+import java.util.Map;
+import java.util.Properties;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 
 @Slf4j
 public abstract class AbstractHibernateEntityService<E extends BaseHibernateEntity, DAO extends BaseHibernateDAO<E>> extends AbstractParameterizedWorker<E> implements BaseHibernateService<E>, ApplicationContextAware, InitializingBean {
-    @Autowired
     protected AbstractHibernateEntityService() {
         super();
         _isAuditable = HibernateUtils.isAuditable(getParameterizedType());
     }
 
     /**
-     * Gets a new entity object, using the entity constructor matching the submitted parameters. If the entity class has
-     * the method <b>setService()</b>, this will set the service instance on the entity. The service instance should
-     * always be declared as {@link javax.persistence.Transient}.
-     *
-     * <p><b>Note:</b> Calling this method with parameters actually calls the {@link #create(BaseHibernateEntity)} method
-     * inline. That means the object has already been persisted to the database when it's returned. Calling this method
-     * without parameters calls the default constructor for the entity. Since the entity is then uninitialized, this
-     * method does not attempt to persist it.
-     *
-     * @param parameters The parameters to be passed to the entity constructor. Note that the corresponding
-     *                   constructor must already exist on the entity class!
-     *
-     * @return A new entity object.
+     * {@inheritDoc}
+     */
+    public QueryBuilder<E> newQueryBuilder() {
+        return new QueryBuilder<>(_sessionFactory.createEntityManager(), getParameterizedType());
+    }
+
+    /**
+     * {@inheritDoc}
      */
     @Override
     @Transactional
     public E newEntity(Object... parameters) {
         try {
-            Constructor<E> constructor = getConstructor(parameters);
-            E              instance    = constructor.newInstance(parameters);
+            E instance = getConstructor(parameters).newInstance(parameters);
             try {
                 Method method = getParameterizedType().getMethod("setService", AbstractHibernateEntityService.class);
                 method.invoke(instance, this);
@@ -79,11 +78,7 @@ public abstract class AbstractHibernateEntityService<E extends BaseHibernateEnti
     }
 
     /**
-     * Adds the submitted entity to the system.
-     *
-     * @param entity The entity to be added to the system.
-     *
-     * @see BaseHibernateService#create(BaseHibernateEntity)
+     * {@inheritDoc}
      */
     @Override
     @Transactional
@@ -94,16 +89,7 @@ public abstract class AbstractHibernateEntityService<E extends BaseHibernateEnti
     }
 
     /**
-     * Creates a new entity similar to the {@link #newEntity(Object...)} method, then adds the submitted
-     * entity object to the system. This will always create an entirely new entity, but if data validation
-     * constraints are violated for the particular table or schema, an exception will be thrown.
-     *
-     * This method is a convenience method that combines the functions of the {@link #newEntity(Object...)} and
-     * {@link #create(BaseHibernateEntity)} methods.
-     *
-     * @param parameters The parameters passed to the entity constructor
-     *
-     * @return A new entity object.
+     * {@inheritDoc}
      */
     @Override
     @Transactional
@@ -113,7 +99,7 @@ public abstract class AbstractHibernateEntityService<E extends BaseHibernateEnti
     }
 
     /**
-     * @see BaseHibernateService#retrieve(long)
+     * {@inheritDoc}
      */
     @Override
     @Transactional
@@ -132,7 +118,7 @@ public abstract class AbstractHibernateEntityService<E extends BaseHibernateEnti
     }
 
     /**
-     * @see BaseHibernateService#get(long)
+     * {@inheritDoc}
      */
     @Override
     @Transactional
@@ -145,7 +131,7 @@ public abstract class AbstractHibernateEntityService<E extends BaseHibernateEnti
     }
 
     /**
-     * @see BaseHibernateService#update(BaseHibernateEntity)
+     * {@inheritDoc}
      */
     @Override
     @Transactional
@@ -155,7 +141,22 @@ public abstract class AbstractHibernateEntityService<E extends BaseHibernateEnti
     }
 
     /**
-     * @see BaseHibernateService#delete(BaseHibernateEntity)
+     * {@inheritDoc}
+     */
+    @Override
+    @Transactional
+    public void saveOrUpdate(E entity) {
+        final long id = entity.getId();
+        if (id == 0) {
+            log.debug("Saving new entity instance");
+        } else {
+            log.debug("Updating entity for ID: {}", id);
+        }
+        getDao().saveOrUpdate(entity);
+    }
+
+    /**
+     * {@inheritDoc}
      */
     @Override
     @Transactional
@@ -171,7 +172,7 @@ public abstract class AbstractHibernateEntityService<E extends BaseHibernateEnti
     }
 
     /**
-     * @see BaseHibernateService#delete(long)
+     * {@inheritDoc}
      */
     @Override
     @Transactional
@@ -180,6 +181,9 @@ public abstract class AbstractHibernateEntityService<E extends BaseHibernateEnti
         delete(getDao().retrieve(id));
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     @Transactional
     public List<E> getAll() {
@@ -193,6 +197,9 @@ public abstract class AbstractHibernateEntityService<E extends BaseHibernateEnti
         return list;
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     @Transactional
     public List<E> getAllWithDisabled() {
@@ -206,6 +213,9 @@ public abstract class AbstractHibernateEntityService<E extends BaseHibernateEnti
         return list;
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     @Transactional
     public List<E> getPaginated(HibernatePaginatedRequest paginatedRequest) {
@@ -219,12 +229,36 @@ public abstract class AbstractHibernateEntityService<E extends BaseHibernateEnti
         return list;
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     @Transactional
     public long getCount() {
         return getDao().countAllEnabled();
     }
 
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    @Transactional
+    public long getCount(String property, Object value) {
+        return getDao().countByProperty(property, value);
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    @Transactional
+    public long getCount(Map<String, Object> properties) {
+        return getDao().countByProperties(properties);
+    }
+
+    /**
+     * {@inheritDoc}
+     */
     @Override
     @Transactional
     public long getCountWithDisabled() {
@@ -276,32 +310,45 @@ public abstract class AbstractHibernateEntityService<E extends BaseHibernateEnti
         return getDao().exists(parameters);
     }
 
+    /**
+     * {@inheritDoc}
+     */
+    @Transactional
+    @Override
+    public <T> Set<T> distinct(final Class<T> columnType, final String columnName) {
+        return getDao().distinct(columnType, columnName);
+    }
+
+    /**
+     * {@inheritDoc}
+     */
     @Override
     @Transactional
     public void refresh(E entity) {
         refresh(true, entity);
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     @Transactional
     public void refresh(List<E> entities) {
         refresh(true, entities);
     }
 
-    @SuppressWarnings("ImplicitSubclassInspection")
-    @SafeVarargs
-    @Override
-    @Transactional
-    public final void refresh(E... entities) {
-        refresh(true, entities);
-    }
-
+    /**
+     * {@inheritDoc}
+     */
     @Override
     @Transactional
     public void refresh(boolean initialize, E entity) {
         getDao().refresh(initialize, entity);
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     @Transactional
     public void refresh(boolean initialize, List<E> entities) {
@@ -310,16 +357,9 @@ public abstract class AbstractHibernateEntityService<E extends BaseHibernateEnti
         }
     }
 
-    @SuppressWarnings("ImplicitSubclassInspection")
-    @SafeVarargs
-    @Override
-    @Transactional
-    public final void refresh(boolean initialize, E... entities) {
-        for (E entity : entities) {
-            getDao().refresh(initialize, entity);
-        }
-    }
-
+    /**
+     * {@inheritDoc}
+     */
     @Override
     @Transactional
     public void flush() {
@@ -352,11 +392,15 @@ public abstract class AbstractHibernateEntityService<E extends BaseHibernateEnti
      * always returns <b>null</b>, i.e. entities are always considered to be in a valid state. Overriding
      * implementations should return a non-null string message for entities that are in an invalid state, but otherwise
      * return null.
+     * <p>
+     * Hibernate automatically validates entities that are annotated with validation criteria if a validation provider
+     * is on the classpath. XNAT includes the standard Hibernate validation provider, so all appropriately annotated
+     * XNAT entities are validated on save. Given that, there may not be much need for this method, but it is provided
+     * for more extensive validation in the business layer later.
      *
-     * Note, though, that Hibernate will automatically validate entities that are annotated with validation criteria if
-     * it finds a validation provider on the classpath (it is in XNAT builder, so all XNAT entities will be validated on
-     * save). Given that, there may not be much need for this method, but we'll leave it here for now. Someday there may
-     * be need for validation in the business layer (here) as well.
+     * @param entity The entity to be validated.
+     *
+     * @return A non-null string with a message if the entity has invalid state, null otherwise.
      */
     @Override
     public String validate(E entity) {
@@ -387,8 +431,8 @@ public abstract class AbstractHibernateEntityService<E extends BaseHibernateEnti
      * a service with the "open session in view" pattern available.
      *
      * @param initialize Indicates whether the service should initialize entities prior to returning them.
-     *
-     * @see BaseHibernateService#getInitialize()
+     *                   <p>
+     *                   {@inheritDoc}
      */
     public void setInitialize(final boolean initialize) {
         _initialize.set(initialize);
@@ -407,6 +451,12 @@ public abstract class AbstractHibernateEntityService<E extends BaseHibernateEnti
     }
 
     @Autowired
+    public void setSessionFactory(final SessionFactory sessionFactory) {
+        _sessionFactory = sessionFactory;
+    }
+
+    @Autowired
+    @SuppressWarnings("SpringJavaInjectionPointsAutowiringInspection")
     public void setDao(@Nonnull final DAO dao) throws BeansException {
         _dao = dao;
     }
@@ -470,7 +520,7 @@ public abstract class AbstractHibernateEntityService<E extends BaseHibernateEnti
      *
      * @return The parameterized list.
      */
-    @SuppressWarnings({"unchecked", "rawtypes"})
+    @SuppressWarnings({"unchecked", "rawtypes", "unused"})
     protected List<E> checked(final List list) {
         return (List<E>) list;
     }
@@ -524,6 +574,7 @@ public abstract class AbstractHibernateEntityService<E extends BaseHibernateEnti
 
     private final boolean _isAuditable;
 
+    private SessionFactory     _sessionFactory;
     private DAO                _dao;
     private ApplicationContext _context;
 }

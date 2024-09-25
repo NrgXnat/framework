@@ -9,24 +9,18 @@
 
 package org.nrg.framework.utilities;
 
-import org.junit.Test;
+import org.junit.jupiter.api.Test;
 
-import java.util.Arrays;
 import java.util.Properties;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
+import static org.assertj.core.api.AssertionsForInterfaceTypes.assertThat;
 
 public class SortedPropertiesTest {
-    private static final String[]   KEYS                = new String[] {"aa", "xx", "de", "tt", "dd", "rx"};
-    private static final String[]   VALUES              = new String[] {"1", "2", "3", "4", "5", "6"};
-    private static final String[]   SORTED_KEYS         = Arrays.copyOf(KEYS, KEYS.length);
-    private static final String[]   SORTED_VALUES       = Arrays.copyOf(VALUES, VALUES.length);
+    private static final String[]   KEYS                = new String[]{"aa", "xx", "de", "tt", "dd", "rx"};
+    private static final String[]   VALUES              = new String[]{"1", "2", "3", "4", "5", "6"};
     private static final Properties UNSORTED_PROPERTIES = new Properties();
+
     static {
-        Arrays.sort(SORTED_KEYS);
-        Arrays.sort(SORTED_VALUES);
         for (int index = 0; index < KEYS.length; index++) {
             UNSORTED_PROPERTIES.put(KEYS[index], VALUES[index]);
         }
@@ -36,10 +30,10 @@ public class SortedPropertiesTest {
     public void testBasicSortedProperties() {
         final SortedProperties properties = new SortedProperties();
         properties.putAll(UNSORTED_PROPERTIES);
-
-        assertTrue(properties.isSortOnKeys());
-        assertTrue(isSortedByKey(properties));
-        assertEquals(UNSORTED_PROPERTIES.size(), properties.size());
+        assertThat(properties).isNotEmpty()
+                              .hasFieldOrPropertyWithValue("sortOnKeys", true)
+                              .hasSize(UNSORTED_PROPERTIES.size());
+        assertThat(isSortedByKey(properties)).isTrue();
     }
 
     @Test
@@ -47,9 +41,11 @@ public class SortedPropertiesTest {
         final SortedProperties properties = new SortedProperties(false);
         properties.putAll(UNSORTED_PROPERTIES);
 
-        assertFalse(properties.isSortOnKeys());
-        assertTrue(isSortedByValue(properties));
-        assertEquals(UNSORTED_PROPERTIES.size(), properties.size());
+        assertThat(properties).isNotEmpty()
+                              .hasFieldOrPropertyWithValue("sortOnKeys", false)
+                              .hasSize(UNSORTED_PROPERTIES.size());
+        assertThat(isSortedByKey(properties)).isFalse();
+        assertThat(isSortedByValue(properties)).isTrue();
     }
 
     private boolean isSortedByKey(final SortedProperties properties) {
@@ -68,7 +64,7 @@ public class SortedPropertiesTest {
     private boolean isSortedByValue(final SortedProperties properties) {
         String previous = null;
         for (final Object currentObject : properties.values()) {
-            assertTrue(currentObject instanceof String);
+            assertThat(currentObject).isExactlyInstanceOf(String.class);
             final String current = (String) currentObject;
             if (previous != null) {
                 if (current.compareTo(previous) < 0) {

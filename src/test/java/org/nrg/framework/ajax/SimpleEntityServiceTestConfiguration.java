@@ -22,7 +22,7 @@ import org.springframework.context.annotation.Import;
 @ComponentScan({"org.nrg.framework.ajax", "org.nrg.framework.orm.utils"})
 public class SimpleEntityServiceTestConfiguration {
     @Bean
-    public HibernateEntityPackageList pacsEntitiesPackageList() {
+    public HibernateEntityPackageList simpleEntitiesPackageList() {
         return new HibernateEntityPackageList("org.nrg.framework.ajax");
     }
 }

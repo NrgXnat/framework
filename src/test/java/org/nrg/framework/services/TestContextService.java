@@ -1,13 +1,13 @@
 package org.nrg.framework.services;
 
 import com.google.common.collect.ImmutableMap;
-import org.junit.Test;
-import org.junit.runner.RunWith;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.nrg.framework.exceptions.NotFoundException;
 import org.springframework.beans.factory.NoSuchBeanDefinitionException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.ContextConfiguration;
-import org.springframework.test.context.junit4.SpringJUnit4ClassRunner;
+import org.springframework.test.context.junit.jupiter.SpringExtension;
 import org.springframework.test.context.web.WebAppConfiguration;
 
 import java.io.IOException;
@@ -19,8 +19,9 @@ import java.util.regex.Pattern;
 
 import static org.assertj.core.api.AssertionsForInterfaceTypes.assertThat;
 import static org.assertj.core.api.AssertionsForInterfaceTypes.fail;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
-@RunWith(SpringJUnit4ClassRunner.class)
+@ExtendWith(SpringExtension.class)
 @ContextConfiguration(classes = TestContextServiceConfiguration.class)
 @WebAppConfiguration("src/test/resources")
 public class TestContextService {
@@ -45,10 +46,12 @@ public class TestContextService {
         assertThat(singleton).isNotNull().hasFieldOrPropertyWithValue("name", TestContextServiceConfiguration.SINGLETON);
     }
 
-    @Test(expected = NoSuchBeanDefinitionException.class)
+    @Test
     public void testGetBeanByTypeFails() {
-        _contextService.getBean(NoSuchService.class);
-        fail("This should have thrown NoSuchBeanDefinitionException");
+        assertThrows(NoSuchBeanDefinitionException.class, () -> {
+            _contextService.getBean(NoSuchService.class);
+            fail("This should have thrown NoSuchBeanDefinitionException");
+        });
     }
 
     @Test
@@ -57,10 +60,12 @@ public class TestContextService {
         assertThat(singleton).isNotNull().hasFieldOrPropertyWithValue("name", TestContextServiceConfiguration.SINGLETON);
     }
 
-    @Test(expected = NoSuchBeanDefinitionException.class)
+    @Test
     public void testGetBeanByNameFails() {
-        _contextService.getBean("noSuchService");
-        fail("This should have thrown NoSuchBeanDefinitionException");
+        assertThrows(NoSuchBeanDefinitionException.class, () -> {
+            _contextService.getBean("NoSuchService");
+            fail("This should have thrown NoSuchBeanDefinitionException");
+        });
     }
 
     @Test

@@ -12,11 +12,10 @@ package org.nrg.framework.ajax;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.NoArgsConstructor;
-import org.hibernate.annotations.Cache;
-import org.hibernate.annotations.CacheConcurrencyStrategy;
-import org.hibernate.validator.constraints.NotEmpty;
+import org.hibernate.validator.constraints.NotBlank;
 import org.nrg.framework.orm.hibernate.AbstractHibernateEntity;
 
+import javax.persistence.Cacheable;
 import javax.persistence.Entity;
 import javax.persistence.Table;
 import javax.persistence.UniqueConstraint;
@@ -24,18 +23,26 @@ import javax.validation.constraints.NotNull;
 import javax.validation.constraints.Size;
 import java.util.Date;
 
+// TODO: Add JSON properties for testing. Support for JSON types across PostgreSQL and H2 doesn't work properly with the
+//  current way of configuring json and jsonb columns: see https://github.com/vladmihalcea/hibernate-types/issues/179 for
+//  info on possible fixes.
 @Entity
 @Table(uniqueConstraints = @UniqueConstraint(columnNames = "name"))
-@Cache(usage = CacheConcurrencyStrategy.READ_WRITE, region = "nrg")
+@Cacheable
 @AllArgsConstructor
 @NoArgsConstructor
 public class SimpleEntity extends AbstractHibernateEntity {
+    private static final long serialVersionUID = 3584333785184537428L;
+
     @Builder
-    public SimpleEntity(final String name, final String username, final String description, final Integer total, final Date disabled, final Date timestamp, final Date created, final Boolean enabled, final Long id) {
+    public SimpleEntity(final String name, final String username, final String description, final Long value, final Integer total, final Float price, final Double warpSpeed, final Date disabled, final Date timestamp, final Date created, final Boolean enabled, final Long id) {
         setName(name);
         setUsername(username);
         setDescription(description);
+        setValue(value);
         setTotal(total);
+        setPrice(price);
+        setWarpSpeed(warpSpeed);
         if (id != null) {
             setId(id);
         }
@@ -53,7 +60,7 @@ public class SimpleEntity extends AbstractHibernateEntity {
         }
     }
 
-    @NotEmpty
+    @NotBlank
     @Size(max = 100)
     public String getName() {
         return _name;
@@ -63,7 +70,7 @@ public class SimpleEntity extends AbstractHibernateEntity {
         _name = name;
     }
 
-    @NotEmpty
+    @NotBlank
     @Size(max = 100)
     public String getUsername() {
         return _username;
@@ -73,7 +80,7 @@ public class SimpleEntity extends AbstractHibernateEntity {
         _username = username;
     }
 
-    @NotEmpty
+    @NotBlank
     @Size(max = 100)
     public String getDescription() {
         return _description;
@@ -83,6 +90,17 @@ public class SimpleEntity extends AbstractHibernateEntity {
         _description = description;
     }
 
+    @SuppressWarnings("unused")
+    @NotNull
+    public Long getValue() {
+        return _value;
+    }
+
+    public void setValue(final Long value) {
+        _value = value;
+    }
+
+    @SuppressWarnings("unused")
     @NotNull
     public Integer getTotal() {
         return _total;
@@ -92,23 +110,31 @@ public class SimpleEntity extends AbstractHibernateEntity {
         _total = total;
     }
 
-    /*
-    Support for JSON types across PostgreSQL and H2 doesn't work properly with the current way of configuring json and jsonb columns: see https://github.com/vladmihalcea/hibernate-types/issues/179 for info on possible fixes
-
-    @Type(type = "jsonb")
-    @Column(columnDefinition = "jsonb")
-    public JsonNode getAttributes() {
-        return _attributes;
+    @SuppressWarnings("unused")
+    @NotNull
+    public Float getPrice() {
+        return _price;
     }
 
-    public void setAttributes(final JsonNode attributes) {
-        _attributes = attributes;
+    public void setPrice(final Float price) {
+        _price = price;
     }
-    */
+
+    @SuppressWarnings("unused")
+    @NotNull
+    public Double getWarpSpeed() {
+        return _warpSpeed;
+    }
+
+    public void setWarpSpeed(final Double warpSpeed) {
+        _warpSpeed = warpSpeed;
+    }
 
     private String  _name;
     private String  _username;
     private String  _description;
+    private Long    _value;
     private Integer _total;
-    // private JsonNode _attributes;
+    private Float   _price;
+    private Double  _warpSpeed;
 }
