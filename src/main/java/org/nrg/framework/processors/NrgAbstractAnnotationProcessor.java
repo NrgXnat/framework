@@ -158,7 +158,7 @@ public abstract class NrgAbstractAnnotationProcessor<A extends Annotation> exten
             throw new IllegalArgumentException("You should only specify a single class for the " + key + " attribute for " + _class.getName() + " annotations.");
         }
         if (list.size() == 1) {
-            return list.get(0);
+            return list.getFirst();
         }
         return null;
     }
@@ -187,8 +187,7 @@ public abstract class NrgAbstractAnnotationProcessor<A extends Annotation> exten
         }
         final List<String> elements = new ArrayList<>();
         final Object value = annotationValue.getValue();
-        if (value instanceof List) {
-            final List list = (List) value;
+        if (value instanceof List<?> list) {
             if (list.size() == 0) {
                 return null;
             }
@@ -199,8 +198,8 @@ public abstract class NrgAbstractAnnotationProcessor<A extends Annotation> exten
                     elements.add(typeElement.toString());
                 }
             }
-        } else if (value instanceof AnnotationValue) {
-            final TypeElement typeElement = convertAnnotationValueToTypeElement((AnnotationValue) value);
+        } else if (value instanceof AnnotationValue annotationValue1) {
+            final TypeElement typeElement = convertAnnotationValueToTypeElement(annotationValue1);
             if (typeElement != null) {
                 elements.add(typeElement.toString());
             }
