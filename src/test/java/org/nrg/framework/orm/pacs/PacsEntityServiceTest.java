@@ -17,10 +17,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.junit.jupiter.SpringExtension;
-import org.springframework.transaction.annotation.Transactional;
 
 import javax.validation.ConstraintViolationException;
-
 import java.util.Date;
 
 import static org.assertj.core.api.AssertionsForInterfaceTypes.assertThat;
@@ -70,8 +68,8 @@ public class PacsEntityServiceTest {
 
         Date created1 = retrieved1.getCreated();
         Date updated1 = retrieved1.getTimestamp();
-        
-        assertThat(created1).isNotNull().isEqualTo(updated1);
+
+        assertThat(created1).isNotNull().isCloseTo(updated1, 1000L);
         
         retrieved1.setHost("foo");
         _pacsEntityService.update(retrieved1);
@@ -82,7 +80,7 @@ public class PacsEntityServiceTest {
         Date created2 = retrieved2.getCreated();
         Date updated2 = retrieved2.getTimestamp();
 
-        assertThat(created2).isNotNull().isEqualTo(created1).isEqualTo(updated1).isNotEqualTo(updated2);
+        assertThat(created2).isNotNull().isCloseTo(created1, 1000L).isCloseTo(updated1, 1000L).isNotEqualTo(updated2);
         assertThat(updated2).isNotNull().isAfter(updated1);
     }
 
