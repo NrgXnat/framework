@@ -15,7 +15,7 @@
     <parent>
         <groupId>org.nrg</groupId>
         <artifactId>parent</artifactId>
-        <version>1.9.3-SNAPSHOT</version>
+        <version>1.10.0-RC-SNAPSHOT</version>
     </parent>
 
     <artifactId>framework</artifactId>
@@ -45,6 +45,9 @@
         <name>Neuroinformatics Research Group</name>
         <url>https://nrg.wustl.edu</url>
     </organization>
+  <properties>
+    <maven.compiler.release>21</maven.compiler.release>
+  </properties>
 
     <dependencies>
         <dependency>
@@ -199,6 +202,13 @@
         <dependency>
             <groupId>com.google.code.findbugs</groupId>
             <artifactId>jsr305</artifactId>
+        </dependency>
+        <!-- JDK 21 changes For @PostConstruct with Spring 5
+        See https://www.baeldung.com/spring-postconstruct-predestroy#javaxannotation-or-jakartaannotation
+        -->
+        <dependency>
+            <groupId>javax.annotation</groupId>
+            <artifactId>javax.annotation-api</artifactId>
         </dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>
