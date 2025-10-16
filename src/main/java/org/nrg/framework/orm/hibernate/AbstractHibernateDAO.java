@@ -520,7 +520,7 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
         final StringBuilder       query      = new StringBuilder();
         final Map<String, Object> parameters = new HashMap<>();
         parameters.put("type", getParameterizedType().getSimpleName());
-        if (!criteria.containsKey(ENABLED_PROPERTY)) {
+        if (_isAuditable && !criteria.containsKey(ENABLED_PROPERTY)) {
             query.append(_hqlExistsBody).append(getHqlExistsComponent(HQL_EXISTS_WHERE, "property", ENABLED_PROPERTY));
             parameters.put(ENABLED_PROPERTY, true);
         }
