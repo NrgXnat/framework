@@ -525,7 +525,7 @@ public abstract class AbstractHibernateDAO<E extends BaseHibernateEntity> extend
             parameters.put(ENABLED_PROPERTY, true);
         }
         for (final String name : criteria.keySet()) {
-            query.append(query.length() == 0 ? HQL_EXISTS_BODY : " and ").append(getHqlExistsComponent(HQL_EXISTS_WHERE, "property", name));
+            query.append(query.length() == 0 ? _hqlExistsBody : " and ").append(getHqlExistsComponent(HQL_EXISTS_WHERE, "property", name));
             parameters.put(name, criteria.get(name));
         }
         log.debug("Composed HQL query '{}' with parameters: {}", query, parameters);
