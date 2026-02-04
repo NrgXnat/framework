@@ -26,6 +26,7 @@ import org.xml.sax.SAXNotRecognizedException;
 import org.xml.sax.SAXNotSupportedException;
 import org.xml.sax.helpers.DefaultHandler;
 
+import javax.xml.XMLConstants;
 import javax.xml.parsers.*;
 import javax.xml.transform.*;
 import javax.xml.transform.dom.DOMSource;
@@ -349,6 +350,8 @@ public class SerializerService {
         final SAXParser parser = _validatingSaxParserFactory.newSAXParser();
         if (StringUtils.isNotBlank(schemaLocations)) {
             parser.setProperty("http://apache.org/xml/properties/schema/external-schemaLocation", schemaLocations);
+            // Java 17+ requires explicit permission to access external schemas
+            parser.setProperty(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "all");
         }
         final ValidationHandler validator = new ValidationHandler();
         parser.parse(inputSource, validator);
